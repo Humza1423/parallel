@@ -2,9 +2,15 @@
 
 **[Rayan Ali](https://github.com/rayanali2) + [Hamzah Ali](https://github.com/Humza1423)**
 
-One fictional opening text. Three versions of Jules. Each version talks to its own copy of Sam. Scrub the conversations side by side, inspect a reading of each exchange and jump back to the message behind it.
+Choose Maya, Tess or Nina. Each fictional partner starts with an opening text. Three versions of Jules reply independently. Watch both sides write back, rewind the conversation or try a different reply after a shared turn.
 
-![Parallel in Chrome, with three generated conversations paused at the same turn](docs/hero.png)
+![Maya asks if Saturday still works](docs/maya.png)
+
+[Meet Tess](docs/tess.png) · [Meet Nina](docs/nina.png)
+
+Phone profiles · [Maya](docs/maya-mobile.png) · [Tess](docs/tess-mobile.png) · [Nina](docs/nina-mobile.png)
+
+![Three generated conversations in Chrome](docs/hero.png)
 
 ## Run on an Apple silicon Mac
 
@@ -15,9 +21,9 @@ Use Python 3.12 and allow space for the virtual environment and the 2.26 GB mode
 .venv/bin/python server.py
 ```
 
-Open [localhost](http://127.0.0.1:7385) and choose **Run simulation**. No API key, provider account, Node installation or custom environment variable is required. Use `--port 7390` if the port is busy. For a failed model load, rerun setup and restart. Stop with Control-C.
+Open [localhost](http://127.0.0.1:7385) and choose **Try three replies**. No API key, provider account, Node installation or custom environment variable is required. Use `--port 7390` if the port is busy. For a failed model load, rerun setup and restart. Stop with Control-C.
 
-**Try it.** Choose **Edit setup**, change Sam's opening, adjust a style and select 4–12 turns. Apply and run. The slider shows the conversation through a selected turn. **Latest** resumes following new messages. **Compare** shows five observations per completed branch. Select any note for its source or export JSON. Stop preserves received messages. Editing or launching a new run clears the prior view.
+**Try it.** Choose **Edit setup**, change the opening, adjust a style and select 4–12 turns. Apply and run. The slider shows the conversation through a selected turn. **Latest** resumes following new messages. **Compare** shows the average word count and the number of question marks in Jules’s replies alongside up to five model observations per branch. Adjacent question marks count as one. Select any note for its source or export JSON. Stop preserves received messages. Editing or launching a new run clears the prior view.
 
 [Mobile capture](docs/mobile.png) · [Evidence view](docs/hero-notes.png) · [Engineering notes](docs/case-study.md)
 
@@ -33,13 +39,19 @@ The original must have completed its dialogue. You can branch after the opening 
 
 ## How it works
 
-1. The loopback Python server serves three static UI files and streams newline-delimited JSON from `POST /run`. A single worker owns the model. A concurrent run receives HTTP 409. Disconnects and `POST /cancel` with the run ID signal that worker.
+1. The loopback Python server serves the UI, local portraits and fonts and streams newline-delimited JSON from `POST /run`. A single worker owns the model. A concurrent run receives HTTP 409. Disconnects and `POST /cancel` with the run ID signal that worker.
 2. `engine.py` owns separate histories and chooses each speaker. Only Jules receives a style override. Each round sends one prompt per active branch to the MLX batch generator. Responses can complete in any order. The next round waits for the batch, including one permitted retry for invalid structure.
 3. `local_model.py` limits each prompt to 4,096 tokens. Replies have an 88-token cap, evaluations 320. The engine limits an experiment to 12 turns × 3 branches, plus three reviews, with at most two attempts per item. Batch and experiment deadlines are 45 and 180 seconds, checked between generation steps. Native calls cannot be interrupted mid-step.
 4. A separate pass over each finished transcript receives the scenario and selected source messages, without style labels. Clarity uses the first reply, reciprocity the third turn when available, boundaries the first matching lexical cue or the midpoint, tension the final turn and tone the last Jules text. The engine binds and verifies source IDs itself. The browser takes quoted text from the transcript. These are reading prompts. The model can repeat itself, contradict details or misinterpret the text.
-5. Metrics count prompt tokens and decoded non-stop output tokens of returned attempts, including malformed replies. A cancelled batch can have partially decoded tokens outside those totals. A generation count refers to individual prompt rows across batches.
+5. Metrics count prompt tokens and emitted non-stop tokens for every returned attempt. This includes constrained JSON syntax and malformed replies. A cancelled batch can have partially decoded tokens outside those totals. A generation count refers to individual prompt rows across batches.
 6. Each finished branch receives a server-generated HMAC over its original run ID, branch number, validated setup and messages. The browser holds that value outside the export. `POST /fork` verifies it before accepting a cut point, copies only that prefix into a new run and sends the model only the selected branch. A server restart invalidates old proofs. Forks cannot be chained.
-7. A malformed generation or exact copy of the prior message with at least five words gets one fresh attempt. On a turn retry the model must supply a single tagged line starting with SAY or END. Assessments always require JSON. Exhausted attempts remain visible as branch failures.
+7. A malformed generation or exact copy of the prior message with at least five words gets one fresh attempt. Both attempts use constrained JSON decoding. A separate sampler for each active row emits the object syntax, preserving punctuation before closing quotes. The model generates the words and chooses the end flag. The usual strict parser runs afterward. Exhausted attempts remain visible as branch failures.
+
+## Language and limits
+
+The English presets share a single fictional baseline for Jules. In the default Reserved style the sampler uses the first standalone period or exclamation mark as a sentence boundary. A reply of more than eight whitespace-separated words or a question mark triggers a retry. Editing that style removes the length and question constraint. The comparison counts words separately with a Unicode pattern that keeps contractions together. Its numbers are descriptive. They do not measure warmth or compatibility.
+
+The sampler masks decimal tokens, common unsupported day names and a small set of recurring props such as books or headphones when missing from the input for that row. Text checks reject unrelated preset names, unexpected speaker labels, selected unsupported family and job claims, calendar cues and some language switches. These checks are deliberately narrow. They can miss inventions, reject a valid reply or make the language feel clipped. Read the source messages before trusting any note.
 
 ## Scope and privacy
 
@@ -56,19 +68,23 @@ python3 -m venv .venv-qa
 .venv-qa/bin/ruff check .
 .venv-qa/bin/ruff format --check .
 node --check ui/app.js
-# With Google Chrome installed and the server running on 7385
+# With the local server running on 7385
+.venv/bin/python tests/smoke.py
+# With Chrome installed
+.venv-qa/bin/python tests/personas.py /tmp/parallel-profiles
 .venv-qa/bin/python tests/browser.py /tmp/parallel-screens
 .venv-qa/bin/python tests/browser_forks.py
 # For a normal-speed H.264 capture, install FFmpeg and the Playwright recorder
 .venv-qa/bin/playwright install ffmpeg
-.venv-qa/bin/python tests/record.py /tmp/parallel-demo.mp4
-.venv-qa/bin/python tests/record_fork.py /tmp/parallel-fork.mp4
+.venv-qa/bin/python tests/walkthrough.py /tmp/parallel-demo
 ```
 
-Set `PARALLEL_URL` to a different loopback origin if testing another port. The fork test refreshes its four screenshot files under docs. [Initial browser metrics](docs/chrome-results.txt). Unit tests use test doubles. Browser checks and recordings use actual inference. Generated text and timings vary. An early conversational close or invalid output can fail a full-length capture.
+Set `PARALLEL_URL` to a different loopback origin if testing another port. The fork test refreshes the screenshots in docs by default. Set `PARALLEL_SCREENS` to redirect them to another folder. [Initial browser metrics](docs/chrome-results.txt). Unit tests use test doubles. Browser checks and recordings use actual inference. Generated text and timings vary. An early conversational close or invalid output can fail a full-length capture.
+
+See [profile checks](docs/profile-results.txt) for the three-person suite. Earlier runs below use previous builds and are kept as historical evidence.
 
 The [first fork test](docs/fork-results.txt) included a partial original. A separate eight-turn regression produced five of the intended fifteen observations. We kept the same single-retry budget and changed the format requested for that retry. After this change the [original-flow checks](docs/regression-results.txt) and [fork checks](docs/fork-regression.txt) completed on both viewports. These are single runs. Either attempt can still fail.
 
 ## Sources
 
-[MLX LM](https://github.com/ml-explore/mlx-lm) supplies inference and batching. [MLX Community's 4-bit Qwen3-4B-Instruct-2507](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit/tree/50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b) derives from [Qwen's original model](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) under Apache 2.0. The weights are downloaded separately and checked against the SHA-256 in `setup.sh`. System fonts and original SVG drawings. See [AUTHORS](AUTHORS.md) and [LICENSE](LICENSE).
+[MLX LM](https://github.com/ml-explore/mlx-lm) supplies inference and batching. [MLX Community's 4-bit Qwen3-4B-Instruct-2507](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit/tree/50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b) derives from [Qwen's original model](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) under Apache 2.0. The weights are downloaded separately and checked against the SHA-256 in `setup.sh`. See [portrait provenance](docs/portraits.md) for all three AI-generated fictional adults. Instrument Sans and Newsreader ship locally with their [Instrument Sans](ui/fonts/instrumentsans-OFL.txt) and [Newsreader](ui/fonts/newsreader-OFL.txt) licenses. See [AUTHORS](AUTHORS.md) and [LICENSE](LICENSE).

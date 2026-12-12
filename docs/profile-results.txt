@@ -1,0 +1,58 @@
+Parallel · Selected profile checks · 2026-12-12
+Local Apple M5, MLX LM 0.32.2, Qwen3-4B-Instruct-2507 MLX 4-bit.
+Chrome 158.0.8127.108 via Playwright 1.66.0.
+Four-turn maximum. A complete run has 3 x 5 notes. Durations and
+first_ms begin after model loading. Host load varied substantially.
+
+Baseline 3028983
+Maya completed 44113 15 notes {'inputs': 6376, 'outputs': 491, 'calls': 17, 'errors': 2, 'first_ms': 9082}
+Tess partial 59112 10 notes {'inputs': 7029, 'outputs': 607, 'calls': 18, 'errors': 4, 'first_ms': 3886}
+Nina partial 41924 10 notes {'inputs': 4732, 'outputs': 399, 'calls': 13, 'errors': 3, 'first_ms': 10350}
+
+Tess had one missing comparison, Nina one missing reply.
+Development pass with per-row syntax control, before the language guard
+Maya completed 33483 15 notes {'inputs': 5336, 'outputs': 334, 'calls': 15, 'errors': 0, 'first_ms': 4919}
+Tess completed 45938 15 notes {'inputs': 5862, 'outputs': 396, 'calls': 16, 'errors': 1, 'first_ms': 5201}
+Nina partial 60055 10 notes {'inputs': 4182, 'outputs': 290, 'calls': 12, 'errors': 2, 'first_ms': 7354}
+
+Maya included a mixed-language phrase despite valid syntax. Nina had
+one failed reply. A later pass introduced stricter validation.
+
+edee304 · Four-turn trial with separate profile drafts and validated source turns
+Script output, test strings contain only public fictional inputs
+Profile drafts and reset passed.
+Warm {'replies': 2, 'words': 18, 'questions': 2} ["Yeah, I'm free. Want to grab a walk after?", 'Love the trees. Any favorite spot along the way?']
+Reserved {'replies': 2, 'words': 6, 'questions': 0} ['Yes. Coffee. Walk.', 'Coffee. Walk. Book.']
+Direct {'replies': 2, 'words': 12, 'questions': 0} ["Yeah, I'm free. Let's do it.", 'Yeah, coffee Saturday. See you there.']
+Maya completed 64970 15 notes {'inputs': 5509, 'outputs': 313, 'calls': 15, 'errors': 0, 'first_ms': 14166}
+Phone fork completed · 2 of 2 visible turns differ · 3 generations · 18.6s
+Warm {'replies': 2, 'words': 32, 'questions': 3} ['Sunrise coffee, a walk in the park, then maybe a quiet cafe lunch. Sounds good, right? What about you?', 'Sounds like a sweet start. What time do you think we should meet?']
+Reserved {'replies': 2, 'words': 7, 'questions': 0} ['Coffee, walk, sun.', 'Sun, coffee, squirrel fun.']
+Direct {'replies': 2, 'words': 13, 'questions': 0} ['long walk in the park with coffee, no rush', "sounds good, i'm in."]
+Tess completed 51037 15 notes {'inputs': 5674, 'outputs': 375, 'calls': 15, 'errors': 0, 'first_ms': 5894}
+Warm {'replies': 2, 'words': 22, 'questions': 3} ['Just getting to know you, what about you?', "Real talk? Yeah, I'm all in. What's one thing you've always wanted to say?"]
+Reserved {'replies': 2, 'words': 11, 'questions': 0} ['Getting to know you better.', 'Just you and me, no rush.']
+Direct {'replies': 2, 'words': 18, 'questions': 0} ["i'm looking for someone who's into quiet walks and slow talks.", "then we're aligned. no rush, just us."]
+Nina completed 57319 15 notes {'inputs': 5552, 'outputs': 336, 'calls': 15, 'errors': 0, 'first_ms': 11087}
+
+This was a single pass. Some replies were choppy, and one invented a book.
+73867b4 tightened the Reserved sentence limit and masked some recurrent
+unsupported items. Speaker labels now span both columns above the pair.
+
+73867b4 · Final Maya walkthrough and two-turn Reserved fork
+generate 15.4
+first reserved 24.46
+ready for review pass 41.56
+completed / 51.2s
+review complete 67.05
+notes 15
+fork begins 74.92
+fork submitted 80.61
+fork completed 90.96
+completed · 2 of 2 visible turns differ · 3 generations · 10.3s
+fork {'type': 'finish', 'run': '46174dbb0d9b467ab95f84fa73d62965', 'ms': 10271, 'state': 'completed', 'metrics': {'inputs': 1215, 'outputs': 74, 'calls': 3, 'errors': 0, 'first_ms': 4676}}
+phone switch 96.35
+
+73867b4 · Additional four-turn API runs on the same local worker
+Tess completed 21924 15 notes {'inputs': 5662, 'outputs': 354, 'calls': 15, 'errors': 0, 'first_ms': 3402}
+Nina completed 20409 15 notes {'inputs': 5923, 'outputs': 355, 'calls': 16, 'errors': 1, 'first_ms': 2458}

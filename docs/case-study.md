@@ -1,59 +1,59 @@
-# When all fifteen citations pointed to the first message
+# Why fifteen valid citations sent us to the wrong message
 
-**[Rayan Ali](https://github.com/rayanali2) and [Hamzah Ali](https://github.com/Humza1423)** · Parallel · Built with Codex
+[Rayan Ali](https://github.com/rayanali2) and [Hamzah Ali](https://github.com/Humza1423) · Parallel · Built with Codex
 
-![Three generated exchanges paused on the third turn](hero.png)
+![Three versions of Jules reply to one opening in Parallel](hero.png)
 
-The question was simple. If Sam asks whether Saturday still works, what happens when Jules replies three different ways? Each version of Jules gets a different style. The copies of Sam start with the same profile. Both characters keep talking. At any point you can read across the columns to see how the conversation has changed.
+Maya asks if Saturday still works. Three versions of Jules answer her independently. Each copy of Maya reads only its own conversation. Give it a few more turns and it can be hard to tell how much the opening reply mattered.
 
-The difficult part was making the comparison easy to question. In one early run, our model returned five observations for each of three conversations. Every observation had a valid source ID. All fifteen pointed to the first reply, even when a note described a later message about bringing a book.
+We wanted a reader to be able to question the comparison. In one early run, the model returned five observations for each conversation. All fifteen source IDs existed. All fifteen led to the very first reply, even when the comment referred to a detail several turns later.
 
-![Earlier build with every link leading to the first turn](before.png)
+## Separate what each participant can see
 
-## What runs together
-
-One Apple silicon Mac loads a single copy of [Qwen3 4B Instruct](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) through MLX LM. The Python engine holds three lists, each initialized with the same fictional opening. To decide who speaks, count the messages, including Sam's opening.
+An Apple silicon Mac loads one copy of [Qwen3 4B Instruct](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) through MLX LM. A local Python worker owns the model. The engine holds three histories, each beginning with the selected partner’s opening. Counting that opening, an odd number of messages means Jules speaks next.
 
 ```python
 is_user = len(history) % 2 == 1
-who = "Jules" if is_user else "Sam"
+who = "Jules" if is_user else cfg["name"]
 data.update(speaker=who, profile=cfg["user" if is_user else "partner"])
 if is_user:
     data.update(style=cfg["styles"][branch])
 ```
 
-That last condition matters. Telling Sam that Jules is trying to be assertive would give Sam information only the experimenter has. Instead, Sam gets the scenario, a fixed profile and the visible texts in that branch. The evaluator also receives no style label.
+That last condition matters. If the prompt told Maya that Jules was trying to sound reserved, she would have information only the experimenter has. The partner gets a fixed profile, the scenario and the visible history in that branch. The evaluator gets the transcript without a style label. Maya, Tess and Nina also have separate editable drafts in the browser.
 
-Each round feeds up to three prompts to the batch generator. The first reply to finish appears as soon as its JSON passes validation. The next round waits for outstanding replies and a possible retry. This design keeps the columns roughly aligned at the cost of making faster conversations wait for the slowest. A single worker owns the model and checks cancellation between decoding steps.
+Up to three prompts enter a generation batch together. A reply becomes visible as soon as it passes validation. The next round waits for outstanding replies and any permitted retry. That keeps the columns roughly aligned, at the cost of a slower branch holding up the other two.
 
-## Moving the choice of evidence
+## Put the quote next to the claim
 
-In the first version, the evaluation prompt showed a sample response with a literal 1 in each citation field. We saw the model reproduce that pattern. Syntax checks could catch a reference to a nonexistent turn, but they could never tell us whether a real turn was relevant.
+The original prompt contained a literal 1 in every example citation. The model reproduced the pattern. Requiring a valid source ID gave us no way to know whether it had chosen a relevant line.
 
-Our next version selected a source message for each dimension ahead of time. Clarity starts with the first proposal. Reciprocity uses Jules's first opportunity to answer Sam's response, usually turn three. A small list of words such as “prefer” and “instead” selects a possible boundary, falling back to the midpoint. Tension looks at the close and tone at Jules's final text.
+Now Python selects a message for each comparison before requesting a comment. Clarity uses the first reply. Reciprocity uses the third turn when available. A small list of words such as “prefer” and “instead” selects a possible boundary. The fallback is the midpoint. Tension looks at the last turn and tone at Jules’s final text.
 
-Initially, we required the evaluator to repeat those IDs exactly. A mobile test returned only ten of fifteen notes after one branch failed validation. The app preserved the conversations and showed a partial result. The final version asks for a short observation per key and handles the IDs entirely in Python. It checks that the selected object is the one at that position in the original transcript. The browser takes the excerpt directly from the message.
+![A comparison shows the model’s reading and the quoted source](hero-notes.png)
 
-![The updated review pairs each observation with its source text](hero-notes.png)
+The server checks that the selected message occupies its stated position in the original list. The browser reads the quote from that list. Select the note to see it in context. In the screenshot the Warm branch asks “Do you want something else too?” The evaluator describes it as an open-ended inquiry. A person could answer with a simple yes or no. The source link makes it possible to disagree.
 
-This still leaves plenty of room for misinterpretation. A quiet walk can be a casual suggestion. It needn't be a personal boundary. In the screenshot, a model note describes a request for a journal even though the quoted text offers to bring one. Selecting the note opens the exact turn so a reader can check the interpretation. That is the useful part of the design.
+We also count words and question marks in Jules’s replies directly. A reader can check those observations without relying on a language model. Consecutive question marks count once. In this Maya recording, Jules averaged 11 words in Warm, 4 in Reserved and 6 in Direct. Only Warm asked questions. In Direct the model refers to “the usual spot” despite the setup mentioning just one earlier coffee. Even a completed run can contain details the prompt never established. These are descriptions of the text, with no score for whether a conversation went well.
 
-## Try the comparison
+## Keep the model in charge of the words
 
-On an Apple silicon Mac, run `./setup.sh` and `.venv/bin/python server.py`. Open http://127.0.0.1:7385, start the simulation and drag the slider back to turn three. Choose **Compare**, then select a reciprocity note. Change the opening and run again.
+Switching to three partner profiles exposed a second problem. With a fixed JSON opening, Qwen could still leave off the end flag. In one test it emitted five separate JSON objects for a review. They were individually readable, but our program expected one object with five keys.
 
-The screenshot run made 28 generations for 24 replies, three reviews and one invalid response. The first reply appeared after 1.64 seconds of engine time. The entire run took 26.031 seconds on an Apple M5. Those numbers describe a single local run. Sampling, text length and other activity on the machine all affect them.
+The decoder now gives each active row its own state. When a token contains both a question mark and a closing quote, it keeps the question mark and advances to the next field. The decoder supplies the JSON punctuation and key names. For a message’s end flag, it compares the model’s next-token scores for true and false. The model generates the words of every message and observation.
 
-The exercise is a way to read generated dialogue critically. A single model plays every participant and judges its own writing. It can repeat details, invent them or overlook a change of plan. The product uses fictional profiles, sends no messages and makes no prediction about real people.
+The parser still checks the final object. One fresh attempt is allowed. A second failure leaves a visible partial result. The browser suite caught another issue even after a full set of citations arrived. A reply had switched languages mid-sentence. We added a narrow check for that case. Other checks catch some unsupported dates, exact times and profile mix-ups. They cannot verify every claim in free text.
 
-## Revisiting one decision
+In the first three-profile browser test we got 15 notes for Maya, 10 for Tess and 10 for Nina. A later four-turn run produced 15 for each in Chrome, with no rejected attempts. The [test record](profile-results.txt) identifies the builds and includes the failures. Even the complete run had rough edges. In the Reserved branch the model compressed a reply into “Coffee. Walk. Book.” The book had appeared without any support from the setup. We added a small vocabulary mask for recurrent props absent from a row’s prompt and a single-sentence boundary for Reserved. A new subject can still slip through. That’s one reason to keep the full transcript visible.
 
-![Two continuations after turn two](cookies-example.png)
+## Keep the beginning and try another ending
 
-A fork asks a smaller question. What would happen if Jules changed style after the second message, keeping everything up to that point? Re-running the original experiment would sample a new opening exchange and change the context. A fork instead sends a signed record of the completed original back to the local process.
+![A fork compares two continuations after a shared prefix](fork-desktop.png)
 
-When a branch reaches its cap or closes naturally, the server computes an HMAC over its experiment ID, branch index, configuration and messages. The key exists only for that process. To start a fork, the server verifies the record, copies the requested prefix, and uses the same speaker rule as before. The model never receives the discarded suffix. This keeps the server from needing a history database. It also means a restart invalidates the proof, and the only way to create a new proof is to generate another original.
+When a branch finishes, the server computes an HMAC over the experiment ID, branch, configuration and messages. To fork a conversation, the browser returns that signed record with a cut point and edited instructions. The server checks the proof and passes only the shared prefix into a fresh generation. The discarded suffix never reaches the new prompt. A restart invalidates previous proofs.
 
-If the original cap was four and we keep two messages, that leaves two new turns plus one assessment. Allowing one retry per generation gives a hard limit of six model requests. The user can inspect the results side by side, moving the replay slider as often as they like without another call.
+A four-turn original cut after turn two leaves two new messages and one assessment. With one retry per item, the maximum is six generations. Replay costs no additional generation calls. Sampling alone can change the ending, so the result cannot establish what caused a difference.
 
-In the desktop capture, Jules's original message proposes a walk in the park. In the alternative, the message offers cinnamon sugar cookies. Sam then mentions cookies as well. Those are direct observations about this generated pair. A style change and sampling variation can both affect the outcome. The comparison labels exact text differences and leaves interpretation to the reader.
+On an Apple silicon Mac, run `./setup.sh` followed by `.venv/bin/python server.py`. Open http://127.0.0.1:7385, choose a profile and press **Try three replies**. After completion, compare a note with its source. Rewind to the second turn and choose **Fork**. The [test record](profile-results.txt) includes partial runs and notes on the hardware.
+
+One model plays every participant and reviews its own writing. A useful next test would give different readers the same excerpts and ask where the selected evidence fails to support the comment. Parallel uses fictional adult profiles and generated portraits. It sends no texts and predicts nothing about a real person.
