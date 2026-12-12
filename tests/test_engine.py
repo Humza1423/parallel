@@ -1,0 +1,89 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from engine import DEFAULTS, DIMENSIONS, parse, run, scrub, validate
+
+
+class Probe:
+    def __init__(self, bad=False):
+        self.calls = []
+        self.bad = bad
+
+    def stream(self, requests, judge, check):
+        items = [json.loads(req[1]["content"]) for req in requests]
+        self.calls.append(items)
+        for i, item in enumerate(items):
+            check()
+            reply = {"text": f"branch-{i}", "end": False}
+            if judge:
+                reply = {k: [1, "Note"] for k in DIMENSIONS}
+            if self.bad and item.get("style") == DEFAULTS["styles"][1]:
+                reply = {}
+            yield i, json.dumps(reply), 10, 2
+
+
+class EngineTests(unittest.TestCase):
+    def execute(self, model=None):
+        events = []
+        run(DEFAULTS, model or Probe(), events.append, lambda: False)
+        return events
+
+    def test_isolation(self):
+        model = Probe()
+        events = self.execute(model)
+        self.assertEqual(events[-1]["state"], "completed")
+        self.assertEqual(events[-1]["metrics"]["calls"], 27)
+        for turn, items in enumerate(model.calls):
+            self.assertEqual(len(items), 3)
+            for branch, item in enumerate(items):
+                if turn == 8:
+                    self.assertEqual(set(item), {"scenario", "history"})
+                elif turn % 2:
+                    self.assertNotIn("style", item)
+                    self.assertEqual(item["profile"], DEFAULTS["partner"])
+                else:
+                    self.assertEqual(item["style"], DEFAULTS["styles"][branch])
+                self.assertEqual(len(item["history"]), turn + 1)
+                for n, msg in enumerate(item["history"][1:]):
+                    self.assertEqual(msg["text"], f"branch-{branch}")
+                    self.assertEqual(msg["speaker"], "Sam" if n % 2 else "Jules")
+
+    def test_partial_and_retry_limit(self):
+        events = self.execute(Probe(True))
+        self.assertEqual(events[-1]["state"], "partial")
+        self.assertEqual(events[-1]["metrics"]["errors"], 2)
+        self.assertEqual([e["branch"] for e in events if e["type"] == "failure"], [1])
+        self.assertEqual(len([e for e in events if e["type"] == "evaluation"]), 2)
+
+    def test_cancel(self):
+        events = []
+        run(DEFAULTS, Probe(), events.append, lambda: len(events) > 1)
+        self.assertEqual(events[-1]["state"], "cancelled")
+        self.assertEqual(len(events), 3)
+
+    def test_timeout(self):
+        with patch("engine.time.monotonic", side_effect=[0, 0, 181, 181]):
+            self.assertEqual(self.execute()[-1]["state"], "timeout")
+
+    def test_invalid_evidence(self):
+        for mid, note in ((True, "ok"), (3, "ok"), (1, "80% chance")):
+            with self.assertRaises(ValueError):
+                parse(
+                    json.dumps({k: [mid, note] for k in DIMENSIONS}), [{"id": 1}], True
+                )
+        with self.assertRaises(ValueError):
+            parse('{"text":"x","end": 0}', [], False)
+
+    def test_bounds_and_redaction(self):
+        for fields in (
+            {"turns": 13},
+            {"styles": ["one"]},
+            {"user": " "},
+            {"partner": "*" * 241},
+        ):
+            with self.assertRaises(ValueError):
+                validate({**DEFAULTS, **fields})
+        self.assertEqual(
+            scrub("a@test.net @alex +1 222 333 4444"), "[removed] [removed] [removed]"
+        )
