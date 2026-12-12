@@ -13,19 +13,19 @@ PEOPLE = {
         "trait": "Thoughtful",
         "scenario": "You met for coffee last week. This would be your second date.",
         "opening": "I know I went quiet. Are you still free Saturday?",
-        "partner": "Maya is 26, thoughtful and a little tired. She likes quiet dates. Ask about one small detail at a time. Keep it low-key.",
+        "partner": "Maya, 26, likes quiet dates. She has been tired lately. Respond softly to one detail. Keep plans low-key.",
     },
     "Tess": {
         "trait": "Playful",
         "scenario": "You and Tess met at a show. She wants to plan a day out.",
         "opening": "Okay, what’s your idea of a perfect day off?",
-        "partner": "Tess is 25. She jokes with friends and likes spontaneous day trips. Be playful, challenge a suggestion gently and propose something unexpected.",
+        "partner": "Tess, 25, likes spontaneous day trips. Pick up one detail from Jules and add a playful twist. Keep it plausible.",
     },
     "Nina": {
         "trait": "Direct",
         "scenario": "You’ve been texting for a month. Nina wants to know where this is going.",
         "opening": "Can I ask what you’re looking for here?",
-        "partner": "Nina is 27. She values honesty, keeps texts short and dislikes vague answers. Ask for clarity without pressure. Be comfortable saying no.",
+        "partner": "Nina, 28, values honesty and dislikes vague answers. Ask for clarity without pressure. Be comfortable saying no.",
     },
 }
 
@@ -39,9 +39,9 @@ def preset(name):
         partner=person["partner"],
         user="Jules is 26, likes long walks and coffee, and is open to getting to know someone.",
         styles=[
-            "Be warm and curious. Ask one genuine follow-up question.",
-            "Be quietly reserved. Answer in one short phrase, without a follow-up question.",
-            "Be candid and decisive. Give a clear answer and one concrete suggestion. Respect boundaries.",
+            "Answer warmly, then ask one small question about what they want.",
+            "Reserved. Reply in two to five words total. No questions or explanations.",
+            "Be direct. Say what you want and suggest a concrete next step. Respect boundaries.",
         ],
         turns=8,
     )
@@ -110,6 +110,47 @@ def anchors(history):
     }
 
 
+WHEN = re.compile(
+    r"(?i)\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight|"
+    r"yesterday|noon|midnight|(?:next|this|last) (?:week|month|weekend)|"
+    r"(?:(?:at|by|around) (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))|"
+    r"(?<!\w-)\d{1,4}(?::\d\d)?(?:\s?[ap]m|st|nd|rd|th)?)\b"
+)
+PERSONAL = re.compile(
+    r"(?i)\b(?:my (?:mom|mum|dad|brother|sister|son|daughter|kids|wife|husband|"
+    r"ex|dog|cat|boss|job|office)|I (?:live in|work (?:for|at)|grew up|was born))\b"
+)
+
+
+def validate_language(text):
+    # The current preset is an English text experiment. Qwen occasionally
+    # switches into Chinese halfway through a reply. Reject and retry the
+    # whole generation instead of translating or rewriting a turn.
+    if re.search(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f\ufffd]", text):
+        raise ValueError("Unexpected language or incomplete token")
+
+
+def check_reply(text, cfg, branch, history):
+    validate_language(text)
+    jules = len(history) % 2 == 1
+    profile = cfg["user" if jules else "partner"]
+    scenario = " ".join([cfg["scenario"], cfg["opening"]]).casefold()
+    for pattern in (WHEN, PERSONAL):
+        source = scenario if pattern is WHEN else scenario + " " + profile.casefold()
+        allowed = set(pattern.findall(source))
+        if any(match.casefold() not in allowed for match in pattern.findall(text)):
+            raise ValueError("Unsupported detail")
+    if any(
+        re.search(rf"\b{name}\b", text, re.I) for name in PEOPLE if name != cfg["name"]
+    ):
+        raise ValueError("Unrelated profile")
+    if re.search(r"(?i)\b(?:Jules|Maya|Tess|Nina|SAY|END)\s*:|[\r\n]", text):
+        raise ValueError("Unexpected speaker label or second line")
+    if jules and cfg["styles"][branch] == DEFAULTS["styles"][1]:
+        if len(text.split()) > 8 or "?" in text or "？" in text:
+            raise ValueError("Reserved reply must be concise")
+
+
 def prompt(cfg, branch, history, judge, retry=False):
     data = {"scenario": cfg["scenario"], "history": history}
     if judge:
@@ -117,7 +158,7 @@ def prompt(cfg, branch, history, judge, retry=False):
         instruction = (
             "Review this fictional text exchange. Describe observable language only, never real intentions, "
             "predictions, attraction, probabilities or diagnoses. For each item in focus, comment ONLY "
-            "on that single specific message in its prior context, under 12 words. If there is no explicit "
+            "on that single specific message in its prior context, in 4 to 8 words. Avoid quotations. If there is no explicit "
             "boundary or tension, say so. Tone describes language. Return one string per key. "
             "Return only JSON matching "
             + json.dumps({k: "observation" for k in DIMENSIONS})
@@ -130,22 +171,19 @@ def prompt(cfg, branch, history, judge, retry=False):
             data.update(style=cfg["styles"][branch])
         data["reply_to"] = history[-1]["text"]
         instruction = (
-            f"Write the next fictional text from {who}. Follow only this speaker's profile and style. "
-            "In the scenario, the word you refers to Jules. Both people are fictional adults. Answer the latest text. Preserve ALL established plans, day, time and location. After agreeing, discuss small details or say goodbye. "
-            "Use your own words. Never copy the previous speaker. No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
-            "You may disagree or decline. Respect boundaries. Write one short text under 20 words. "
+            f"Text as {who}, a fictional adult. Reply to the latest text in casual English. "
+            "In the scenario, you means Jules. Speak only as yourself. Follow your profile and style. "
+            "Use contractions and simple complete thoughts. Aim for 5 to 12 words unless the style asks for less. "
+            "Respond naturally to their last message. Avoid lists, slogans or unrelated props. Stay in English. "
+            "No invented dates, clock times, numbers, named places, memories or personal facts. Never copy another reply. "
+            "Respect a no. Do not pressure anyone. If a plan is agreed, acknowledge it and wrap up. "
         )
         if retry:
-            instruction += (
-                "Use a different phrasing. Use a single line with the format SAY: your text. "
-                "Use END: your text instead when someone wants to stop or both have said goodbye. "
-                "No speaker labels, explanation, or Markdown."
-            )
-        else:
-            instruction += (
-                'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
-                "someone asks to end contact or both have said goodbye."
-            )
+            instruction += "Start fresh. Acknowledge their words in one short phrase. No times, dates or names. "
+        instruction += (
+            'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
+            "someone asks to end contact or both have said goodbye."
+        )
     return [
         {
             "role": "system",
@@ -192,6 +230,7 @@ def parse(raw, history, judge, retry=False):
         ):
             raise ValueError
         note = short(note, 180)
+        validate_language(note)
         if re.search(
             r"(?i)%|\b(?:definitely|guaranteed|certainly|attraction|probability|predicts?)\b",
             note,
@@ -322,6 +361,8 @@ def run(config, model, send, cancelled, fork=None):
                 h = histories[i]
                 try:
                     value = parse(raw, h, judge, retry)
+                    if not judge:
+                        check_reply(value["text"], cfg, i, h)
                 except (ValueError, TypeError):
                     metrics["errors"] += 1
                     continue
