@@ -744,8 +744,8 @@ select {
   #fork {
     font-size: 14px;
   }
-  #fork blockquote {
-    font-size: 17px;
+  #next-scenario {
+    min-height: 5.6rem;
   }
   #fork-pair,
   .paired {
@@ -757,8 +757,6 @@ select {
   #difference {
     max-height: 40dvh;
   }
-}
-@media (max-width: 750px) {
   #fork-result {
     margin-top: 8px;
   }

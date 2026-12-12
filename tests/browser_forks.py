@@ -47,6 +47,10 @@ def exercise(browser, mobile):
     get("#next-style").fill(
         "Be expressive. Ask Sam what to bring and explain why you’re excited."
     )
+    if mobile:
+        assert get("#next-scenario").evaluate(
+            "el => el.scrollHeight <= el.clientHeight"
+        )
     capture("-edit")
     get("#fork-editor .primary").click()
     expect(get("#fork-export")).to_be_visible(timeout=15000)
