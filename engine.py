@@ -8,18 +8,46 @@ import time
 import uuid
 from dataclasses import dataclass
 
-DEFAULTS = dict(
-    scenario="Jules and Sam had coffee last weekend. They want to make plans for a second date.",
-    opening="Sorry I went quiet. This week’s been a lot. Are you still free Saturday?",
-    user="Jules likes coffee and quiet walks. Prefers a specific plan over playing it by ear.",
-    partner="Sam is friendly but tired after a hectic week. Prefers something low-key, can say no.",
-    styles=[
-        "Warm and curious. Ask a follow-up question when useful.",
-        "Reply casually in a short, courteous phrase. No extra explanation.",
-        "Be direct. Suggest one plan, then stick to it. Respect limits.",
-    ],
-    turns=8,
-)
+PEOPLE = {
+    "Maya": {
+        "trait": "Thoughtful",
+        "scenario": "You met for coffee last week. This would be your second date.",
+        "opening": "I know I went quiet. Are you still free Saturday?",
+        "partner": "Maya is 26, thoughtful and a little tired. She likes quiet dates. Ask about one small detail at a time. Keep it low-key.",
+    },
+    "Tess": {
+        "trait": "Playful",
+        "scenario": "You and Tess met at a show. She wants to plan a day out.",
+        "opening": "Okay, what’s your idea of a perfect day off?",
+        "partner": "Tess is 25. She jokes with friends and likes spontaneous day trips. Be playful, challenge a suggestion gently and propose something unexpected.",
+    },
+    "Nina": {
+        "trait": "Direct",
+        "scenario": "You’ve been texting for a month. Nina wants to know where this is going.",
+        "opening": "Can I ask what you’re looking for here?",
+        "partner": "Nina is 27. She values honesty, keeps texts short and dislikes vague answers. Ask for clarity without pressure. Be comfortable saying no.",
+    },
+}
+
+
+def preset(name):
+    person = PEOPLE[name]
+    return dict(
+        name=name,
+        scenario=person["scenario"],
+        opening=person["opening"],
+        partner=person["partner"],
+        user="Jules is 26, likes long walks and coffee, and is open to getting to know someone.",
+        styles=[
+            "Be warm and curious. Ask one genuine follow-up question.",
+            "Be quietly reserved. Answer in one short phrase, without a follow-up question.",
+            "Be candid and decisive. Give a clear answer and one concrete suggestion. Respect boundaries.",
+        ],
+        turns=8,
+    )
+
+
+DEFAULTS = preset("Maya")
 DIMENSIONS = ["Clarity", "Reciprocity", "Boundaries", "Tension", "Tone"]
 
 
@@ -45,12 +73,15 @@ def short(s, limit):
 def validate(obj):
     if not isinstance(obj, dict) or obj.keys() != DEFAULTS.keys():
         raise ValueError
+    if not isinstance(obj["name"], str) or obj["name"] not in PEOPLE:
+        raise ValueError
     if type(obj["turns"]) is not int or obj["turns"] not in (4, 6, 8, 10, 12):
         raise ValueError
     if not isinstance(obj["styles"], list) or len(obj["styles"]) != 3:
         raise ValueError
     return dict(
         **{k: short(obj[k], 240) for k in ("scenario", "opening", "user", "partner")},
+        name=obj["name"],
         turns=obj["turns"],
         styles=[short(s, 150) for s in obj["styles"]],
     )
@@ -93,14 +124,14 @@ def prompt(cfg, branch, history, judge, retry=False):
         )
     else:
         is_user = len(history) % 2 == 1
-        who = "Jules" if is_user else "Sam"
+        who = "Jules" if is_user else cfg["name"]
         data.update(speaker=who, profile=cfg["user" if is_user else "partner"])
         if is_user:
             data.update(style=cfg["styles"][branch])
         data["reply_to"] = history[-1]["text"]
         instruction = (
             f"Write the next fictional text from {who}. Follow only this speaker's profile and style. "
-            "Answer the latest text. Preserve ALL established plans, day, time and location. After agreeing, discuss small details or say goodbye. "
+            "In the scenario, the word you refers to Jules. Both people are fictional adults. Answer the latest text. Preserve ALL established plans, day, time and location. After agreeing, discuss small details or say goodbye. "
             "Use your own words. Never copy the previous speaker. No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
             "You may disagree or decline. Respect boundaries. Write one short text under 20 words. "
         )
@@ -236,7 +267,9 @@ def run(config, model, send, cancelled, fork=None):
     cfg = validate(config)
     run_id = uuid.uuid4().hex
     start = time.monotonic()
-    histories = [[dict(id=0, speaker="Sam", text=cfg["opening"])] for _ in range(3)]
+    histories = [
+        [dict(id=0, speaker=cfg["name"], text=cfg["opening"])] for _ in range(3)
+    ]
     targets = {fork.branch} if fork else set(range(3))
     if fork:
         histories[fork.branch].extend(fork.prefix)
@@ -302,7 +335,7 @@ def run(config, model, send, cancelled, fork=None):
                     h.append(
                         dict(
                             id=len(h),
-                            speaker="Jules" if len(h) % 2 else "Sam",
+                            speaker="Jules" if len(h) % 2 else cfg["name"],
                             text=value["text"],
                         )
                     )

@@ -53,7 +53,7 @@ class ForkTests(unittest.TestCase):
         run(cfg, model, events.append, lambda: False, fork)
         self.assertEqual(events[0]["max_calls"], 4)
         self.assertEqual(events[-1]["metrics"]["calls"], 2)
-        self.assertEqual(events[1]["message"]["speaker"], "Sam")
+        self.assertEqual(events[1]["message"]["speaker"], "Maya")
         self.assertNotIn("style", model.calls[0][0])
 
     def test_reject_tampering(self):

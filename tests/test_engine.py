@@ -2,7 +2,17 @@ import json
 import unittest
 from unittest.mock import patch
 
-from engine import DEFAULTS, DIMENSIONS, anchors, parse, run, scrub, validate
+from engine import (
+    DEFAULTS,
+    DIMENSIONS,
+    PEOPLE,
+    anchors,
+    parse,
+    preset,
+    run,
+    scrub,
+    validate,
+)
 
 
 class Probe:
@@ -29,6 +39,27 @@ class EngineTests(unittest.TestCase):
         run(DEFAULTS, model or Probe(), events.append, lambda: False)
         return events
 
+    def test_personalities_reach_the_model(self):
+        for name in PEOPLE:
+            cfg = preset(name)
+            model = Probe()
+            events = []
+            run(cfg, model, events.append, lambda: False)
+            for i in range(3):
+                first = model.calls[0][i]
+                self.assertEqual(first["history"][0]["speaker"], name)
+                self.assertEqual(first["history"][0]["text"], cfg["opening"])
+                self.assertEqual(first["style"], cfg["styles"][i])
+                reply = model.calls[1][i]
+                self.assertEqual(reply["profile"], cfg["partner"])
+                self.assertEqual(reply["speaker"], name)
+            self.assertEqual(events[-1]["state"], "completed")
+
+    def test_unknown_person(self):
+        for wrong in ["someone else", None, ["Maya"]]:
+            with self.assertRaises(ValueError):
+                validate({**DEFAULTS, "name": wrong})
+
     def test_isolation(self):
         model = Probe()
         events = self.execute(model)
@@ -47,7 +78,7 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(len(item["history"]), turn + 1)
                 for n, msg in enumerate(item["history"][1:]):
                     self.assertEqual(msg["text"], f"branch-{branch}")
-                    self.assertEqual(msg["speaker"], "Sam" if n % 2 else "Jules")
+                    self.assertEqual(msg["speaker"], "Maya" if n % 2 else "Jules")
 
     def test_partial_and_retry_limit(self):
         events = self.execute(Probe(True))

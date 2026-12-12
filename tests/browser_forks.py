@@ -45,7 +45,7 @@ def exercise(browser, mobile):
     page.keyboard.press("Enter")
     get("#cut").select_option("2" if len(original) > 2 else "1")
     get("#next-style").fill(
-        "Be expressive. Ask Sam what to bring and explain why you’re excited."
+        "Be expressive. Ask Maya what to bring and explain why you’re excited."
     )
     if mobile:
         assert get("#next-scenario").evaluate(
@@ -78,7 +78,7 @@ def exercise(browser, mobile):
     expect(get("#fork-title")).to_have_text("Two paths")
     get("#again").click()
     get("#cut").select_option("0")
-    get("#next-scenario").fill("Jules and Sam are looking for a quiet beach.")
+    get("#next-scenario").fill("Jules and Maya are looking for a quiet beach.")
     get("#fork-editor .primary").click()
     expect(get("#fork-close")).to_have_text("Stop")
     expect(get("#fork-close")).to_be_enabled(timeout=15000)

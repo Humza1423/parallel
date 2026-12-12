@@ -8,10 +8,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Lock
 
-from engine import DEFAULTS, resolve_fork, run, validate
+from engine import DEFAULTS, PEOPLE, preset, resolve_fork, run, validate
 from local_model import LocalModel
 
 ASSETS = {"/": "text/html", "/app.js": "text/javascript", "/style.css": "text/css"}
+
+
+ASSETS.update({f"/portraits/{name.lower()}.jpg": "image/jpeg" for name in PEOPLE})
+ASSETS.update(
+    {
+        f"/fonts/{font}.woff2": "font/woff2"
+        for font in ("instrument", "news", "news-italic")
+    }
+)
 
 
 class App(BaseHTTPRequestHandler):
@@ -48,6 +57,10 @@ class App(BaseHTTPRequestHandler):
             return self.reply(
                 {
                     "defaults": DEFAULTS,
+                    "people": {
+                        name: {"config": preset(name), "trait": person["trait"]}
+                        for name, person in PEOPLE.items()
+                    },
                     "ready": self.server.model is not None,
                     "forks": True,
                 }

@@ -30,7 +30,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     get("#fork-1").click()
     wait(850)
     get("#next-style").fill(
-        "Be open. Ask Sam what to bring and explain why you’re excited."
+        "Be open. Ask Maya what to bring and explain why you’re excited."
     )
     wait(1300)
     get("#fork-editor .primary").click()
