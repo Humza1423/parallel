@@ -7,3 +7,15 @@ __pycache__/
 .DS_Store
 .model.json
 .venv-qa/
+web/node_modules/
+web/dist/
+*.sqlite*
+*.db*
+*.safetensors
+*.zip
+*.jsonl
+.private/
+.env*
+
+# Local Git handoff artifacts
+*.bundle

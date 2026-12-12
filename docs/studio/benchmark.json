@@ -1,0 +1,342 @@
+{
+  "before": [
+    {
+      "example": "Maya",
+      "seconds": 67.58,
+      "modes": {
+        "base": {
+          "word_count": 19.2,
+          "length_error": 10.2,
+          "token_f1": 0.05678571428571429,
+          "question_match": 0.8,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "profile": {
+          "word_count": 54.8,
+          "length_error": 45.8,
+          "token_f1": 0.027976837976837976,
+          "question_match": 0.8,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.019518900343642613,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "retrieval": {
+          "word_count": 29.4,
+          "length_error": 20.4,
+          "token_f1": 0.02913096695226438,
+          "question_match": 0.4,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.013942307692307693,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        }
+      },
+      "experiment": {
+        "seed": 730,
+        "speaker": "partner",
+        "memory": "semantic+lexical",
+        "train_count": 5,
+        "validation_count": 2,
+        "holdout_count": 1
+      },
+      "judged": 0,
+      "total": 0,
+      "required": 8,
+      "repeats": 5,
+      "wins": 0,
+      "ties": 0,
+      "lower95": 0.0,
+      "promote": false,
+      "reason": "Evaluate an adapter to compare it with retrieval."
+    },
+    {
+      "example": "Tess",
+      "seconds": 63.95,
+      "modes": {
+        "base": {
+          "word_count": 44,
+          "length_error": 34,
+          "token_f1": 0.1308589132118544,
+          "question_match": 1,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.006060606060606061,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "profile": {
+          "word_count": 43.8,
+          "length_error": 33.8,
+          "token_f1": 0.10924068838962456,
+          "question_match": 1,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "retrieval": {
+          "word_count": 31.6,
+          "length_error": 21.6,
+          "token_f1": 0.14366803131509012,
+          "question_match": 1,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.016666666666666666,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        }
+      },
+      "experiment": {
+        "seed": 730,
+        "speaker": "partner",
+        "memory": "semantic+lexical",
+        "train_count": 4,
+        "validation_count": 1,
+        "holdout_count": 1
+      },
+      "judged": 0,
+      "total": 0,
+      "required": 8,
+      "repeats": 5,
+      "wins": 0,
+      "ties": 0,
+      "lower95": 0.0,
+      "promote": false,
+      "reason": "Evaluate an adapter to compare it with retrieval."
+    },
+    {
+      "example": "Nina",
+      "seconds": 65.94,
+      "modes": {
+        "base": {
+          "word_count": 32.2,
+          "length_error": 27.2,
+          "token_f1": 0.11505923550326881,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.005,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "profile": {
+          "word_count": 25.4,
+          "length_error": 20.4,
+          "token_f1": 0.06794751485074066,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "retrieval": {
+          "word_count": 23.8,
+          "length_error": 18.8,
+          "token_f1": 0.12680798771121352,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        }
+      },
+      "experiment": {
+        "seed": 730,
+        "speaker": "partner",
+        "memory": "semantic+lexical",
+        "train_count": 3,
+        "validation_count": 1,
+        "holdout_count": 1
+      },
+      "judged": 0,
+      "total": 0,
+      "required": 8,
+      "repeats": 5,
+      "wins": 0,
+      "ties": 0,
+      "lower95": 0.0,
+      "promote": false,
+      "reason": "Evaluate an adapter to compare it with retrieval."
+    }
+  ],
+  "after": [
+    {
+      "example": "Maya",
+      "seconds": 63.19,
+      "modes": {
+        "base": {
+          "word_count": 19.2,
+          "length_error": 10.2,
+          "token_f1": 0.05678571428571429,
+          "question_match": 0.8,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "profile": {
+          "word_count": 30.6,
+          "length_error": 21.6,
+          "token_f1": 0.03984824699110413,
+          "question_match": 0.8,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.006896551724137931,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "retrieval": {
+          "word_count": 21.4,
+          "length_error": 12.4,
+          "token_f1": 0.03148148148148148,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.016666666666666666,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        }
+      },
+      "experiment": {
+        "seed": 730,
+        "speaker": "partner",
+        "memory": "semantic+lexical",
+        "train_count": 5,
+        "validation_count": 2,
+        "holdout_count": 1
+      },
+      "judged": 0,
+      "total": 0,
+      "required": 8,
+      "repeats": 5,
+      "wins": 0,
+      "ties": 0,
+      "lower95": 0.0,
+      "promote": false,
+      "reason": "Evaluate an adapter to compare it with retrieval."
+    },
+    {
+      "example": "Tess",
+      "seconds": 81.05,
+      "modes": {
+        "base": {
+          "word_count": 44,
+          "length_error": 34,
+          "token_f1": 0.1308589132118544,
+          "question_match": 1,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.006060606060606061,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "profile": {
+          "word_count": 28.2,
+          "length_error": 18.2,
+          "token_f1": 0.13913128479748396,
+          "question_match": 1,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "retrieval": {
+          "word_count": 26.4,
+          "length_error": 16.4,
+          "token_f1": 0.1658283603296391,
+          "question_match": 1,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.016666666666666666,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        }
+      },
+      "experiment": {
+        "seed": 730,
+        "speaker": "partner",
+        "memory": "semantic+lexical",
+        "train_count": 4,
+        "validation_count": 1,
+        "holdout_count": 1
+      },
+      "judged": 0,
+      "total": 0,
+      "required": 8,
+      "repeats": 5,
+      "wins": 0,
+      "ties": 0,
+      "lower95": 0.0,
+      "promote": false,
+      "reason": "Evaluate an adapter to compare it with retrieval."
+    },
+    {
+      "example": "Nina",
+      "seconds": 81.55,
+      "modes": {
+        "base": {
+          "word_count": 32.2,
+          "length_error": 27.2,
+          "token_f1": 0.11505923550326881,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.005,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "profile": {
+          "word_count": 19.2,
+          "length_error": 14.2,
+          "token_f1": 0.0944045584045584,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        },
+        "retrieval": {
+          "word_count": 20.4,
+          "length_error": 15.4,
+          "token_f1": 0.16078993470297817,
+          "question_match": 0,
+          "copy_rate": 0,
+          "repeated_trigrams": 0.0,
+          "empty_rate": 0,
+          "samples": 5,
+          "situations": 1
+        }
+      },
+      "experiment": {
+        "seed": 730,
+        "speaker": "partner",
+        "memory": "semantic+lexical",
+        "train_count": 3,
+        "validation_count": 1,
+        "holdout_count": 1
+      },
+      "judged": 0,
+      "total": 0,
+      "required": 8,
+      "repeats": 5,
+      "wins": 0,
+      "ties": 0,
+      "lower95": 0.0,
+      "promote": false,
+      "reason": "Evaluate an adapter to compare it with retrieval."
+    }
+  ]
+}
