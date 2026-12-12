@@ -19,18 +19,27 @@ class LocalModel:
         from mlx_lm.generate import BatchGenerator
         from mlx_lm.sample_utils import make_sampler
 
+        # A literal assistant prefix only establishes the output format. The
+        # model supplies the entire text, including the decision to end a chat.
+        prefixes = [
+            '{"Clarity":"'
+            if judge
+            else ("" if "format SAY:" in pair[0]["content"] else '{"text":"')
+            for pair in requests
+        ]
         prompts = [
             self.tok.apply_chat_template(
                 pair, add_generation_prompt=True, tokenize=True
             )
-            for pair in requests
+            + self.tok.encode(prefix, add_special_tokens=False)
+            for pair, prefix in zip(requests, prefixes, strict=True)
         ]
         if any(len(prompt) > 4096 for prompt in prompts):
             raise ValueError("Conversation too long")
         gen = BatchGenerator(
             self.model,
             stop_tokens=[[t] for t in self.tok.eos_token_ids],
-            sampler=make_sampler(temp=0.15 if judge else 0.75, top_p=0.9),
+            sampler=make_sampler(temp=0.12 if judge else 0.55, top_p=0.9),
             max_tokens=320 if judge else 88,
             completion_batch_size=3,
             prefill_batch_size=3,
@@ -52,6 +61,11 @@ class LocalModel:
                         tokens.append(result.token)
                     if result.finish_reason:
                         i = ids.index(result.uid)
-                        yield i, self.tok.decode(tokens), len(prompts[i]), len(tokens)
+                        yield (
+                            i,
+                            prefixes[i] + self.tok.decode(tokens),
+                            len(prompts[i]),
+                            len(tokens),
+                        )
         finally:
             gen.close()

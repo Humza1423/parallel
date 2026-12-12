@@ -150,6 +150,12 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse("SAY: No alternate format on the first attempt", [], False)
 
+    def test_retry_allows_only_well_formed_alternate_json(self):
+        self.assertTrue(parse('{"text":"See you!","end":true}', [], False, True)["end"])
+        for reply in ("{}", '{"end":true}', '{"text":"x","end":1}'):
+            with self.assertRaises(ValueError):
+                parse(reply, [], False, True)
+
     def test_invalid_evidence(self):
         for mid, note in ((True, "ok"), (3, "ok"), (1, "80% chance")):
             with self.assertRaises(ValueError):

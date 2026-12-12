@@ -137,9 +137,9 @@ def prompt(cfg, branch, history, judge, retry=False):
         )
         if retry:
             instruction += (
-                "Use a different phrasing. Return one line starting with SAY: followed by your text. "
-                "Use END: instead if someone asks to end contact or both have said goodbye. "
-                "No JSON or speaker label in your response."
+                "Use a different phrasing. Use a single line with the format SAY: your text. "
+                "Use END: your text instead when someone wants to stop or both have said goodbye. "
+                "No speaker labels, explanation, or Markdown."
             )
         else:
             instruction += (
@@ -157,7 +157,7 @@ def prompt(cfg, branch, history, judge, retry=False):
 
 
 def parse(raw, history, judge, retry=False):
-    if retry and not judge:
+    if retry and not judge and not raw.lstrip().startswith("{"):
         match = re.fullmatch(r"(SAY|END):[ \t]+([^\n\r{}]+)", raw.strip())
         if not match:
             raise ValueError("Expected one tagged line")
