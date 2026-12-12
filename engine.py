@@ -40,7 +40,7 @@ def preset(name):
         user="Jules is 26, likes long walks and coffee, and is open to getting to know someone.",
         styles=[
             "Answer warmly, then ask one small question about what they want.",
-            "Reserved. Reply in two to five words total. No questions or explanations.",
+            "Reserved. Use one short, complete sentence of up to six words. No questions or lists.",
             "Be direct. State your preference clearly. Stay on their topic. Leave scheduling alone. Respect boundaries.",
         ],
         turns=8,

@@ -1,7 +1,8 @@
 import json
 import unittest
 
-from engine import DEFAULTS, DIMENSIONS, check_reply, preset
+from engine import DEFAULTS, DIMENSIONS, check_reply, preset, prompt
+from local_model import LocalModel
 from schema import Frame, delimiters
 
 
@@ -13,6 +14,24 @@ def emit_string(frame, token):
 
 
 class FrameTests(unittest.TestCase):
+    def test_row_limits_are_derived_from_only_the_current_conversation(self):
+        model = LocalModel.__new__(LocalModel)
+        model.index_tokens(
+            {"ĠSaturday": 1, "ĠSunday": 2, "Ġbook": 3, ".": 4, "2": 5, '?"': 6}
+        )
+        history = [{"text": DEFAULTS["opening"]}]
+        closing, blocked = model.constraints(prompt(DEFAULTS, 1, history, False))
+        self.assertEqual(set(blocked), {2, 3, 5})
+        self.assertEqual(closing[4], ".")
+        self.assertEqual(closing[6], "?")
+        history.append({"text": "Do you like that book?"})
+        closing, blocked = model.constraints(prompt(DEFAULTS, 1, history, False))
+        self.assertEqual(set(blocked), {2, 5})
+        self.assertNotIn(4, closing)
+        closing, blocked = model.constraints(prompt(DEFAULTS, 0, history[:1], False))
+        self.assertNotIn(4, closing)
+        self.assertIn(3, blocked)
+
     def test_folded_punctuation_and_boolean(self):
         closing = delimiters({'?"}Ċ': 300, "hello": 301, '."': 302})
         self.assertEqual(closing, {300: "?", 302: "."})

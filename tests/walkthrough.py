@@ -101,6 +101,17 @@ with sync_playwright() as pw:
         assert f["finish"]["state"] == "completed"
         assert f["finish"]["metrics"]["calls"] <= f["budget"]
         assert "receipt" not in saved.value.path().read_text()
+        marker("phone switch")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.evaluate("document.getElementById('fork').scrollTop=0")
+        capture("fork-mobile")
+        get("#again").click()
+        capture("fork-mobile-edit")
+        get("#fork-close").click()
+        get("#tabs button").nth(1).click()
+        capture("mobile")
+        get("#compare").click()
+        capture("mobile-notes")
         assert not errors, errors
     finally:
         page.close()

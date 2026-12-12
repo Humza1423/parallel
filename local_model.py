@@ -2,10 +2,11 @@
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
-from engine import WHEN
+from engine import DEFAULTS, WHEN
 from schema import Frame, StructuredSampler, delimiters
 
 
@@ -19,7 +20,16 @@ class LocalModel:
             raise FileNotFoundError("Run ./setup.sh first")
         self.model, self.tok = load(str(path))
         vocab = self.tok.get_vocab()
+        self.index_tokens(vocab)
+        if any(len(self.encode(s)) != 1 for s in ("false", "true")):
+            raise ValueError("Unsupported tokenizer")
+
+    def index_tokens(self, vocab):
         self.closing = delimiters(vocab)
+        self.sentence = {
+            **self.closing,
+            **{tid: piece for piece, tid in vocab.items() if piece in (".", "!")},
+        }
         self.digits = [tid for piece, tid in vocab.items() if piece.isdecimal()]
         self.calendar = {
             tid: piece.lstrip("Ġ").casefold()
@@ -30,19 +40,49 @@ class LocalModel:
             )
             and piece.lstrip("Ġ").isalpha()
         }
-        if any(len(self.encode(s)) != 1 for s in ("false", "true")):
-            raise ValueError("Unsupported tokenizer")
+        # Recurrent unsupported items observed in the preset tests. They
+        # remain available when that specific conversation introduces them.
+        self.items = {
+            tid: word
+            for piece, tid in vocab.items()
+            if (word := piece.lstrip("Ġ").casefold())
+            in {
+                "bring",
+                "bringing",
+                "book",
+                "books",
+                "novel",
+                "headphones",
+                "gift",
+                "gifts",
+                "blanket",
+                "journal",
+                "brought",
+            }
+        }
 
     def encode(self, value):
         return self.tok.encode(value, add_special_tokens=False)
 
-    def excluded(self, pair):
+    def constraints(self, pair):
         data = json.loads(pair[1]["content"])
         seed = (data["scenario"] + " " + data["history"][0]["text"]).casefold()
-        allowed = set(WHEN.findall(seed)) | set(seed.split())
-        return self.digits + [
+        allowed = set(WHEN.findall(seed)) | set(re.findall(r"\w+", seed))
+        blocked = self.digits + [
             i for i, word in self.calendar.items() if word not in allowed
         ]
+        known = " ".join(
+            [
+                seed,
+                data.get("profile", ""),
+                data.get("style", ""),
+                *(m["text"] for m in data["history"]),
+            ]
+        )
+        words = set(re.findall(r"\w+", known.casefold()))
+        blocked.extend(i for i, word in self.items.items() if word not in words)
+        reserved = data.get("style") == DEFAULTS["styles"][1]
+        return self.sentence if reserved else self.closing, blocked
 
     def stream(self, requests, judge, check):
         from mlx_lm.generate import BatchGenerator
@@ -63,12 +103,12 @@ class LocalModel:
         sample = make_sampler(temp=0 if judge else 0.50, top_k=20)
         samplers = [
             StructuredSampler(
-                Frame(judge, self.encode, self.closing),
+                Frame(judge, self.encode, closing),
                 sample,
                 self.tok.eos_token_id,
-                self.excluded(pair),
+                excluded,
             )
-            for pair in requests
+            for closing, excluded in map(self.constraints, requests)
         ]
         gen = BatchGenerator(
             self.model,

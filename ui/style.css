@@ -588,6 +588,10 @@ textarea {
 .paired {
   border-top: 1px solid var(--line);
   padding: 14px 0;
+  row-gap: 7px;
+}
+.paired > .mono {
+  grid-column: 1 / -1;
 }
 .paired > div,
 #fork-pair p {
@@ -851,7 +855,18 @@ textarea {
   .paired {
     font-size: 14px;
   }
+  #fork-pair p {
+    margin-top: 4px;
+  }
+  .paired {
+    padding: 10px 0;
+  }
+  #fork-status {
+    font-size: 13px;
+    margin: 8px 0 14px;
+  }
   #playback {
+    margin-top: 10px;
     gap: 8px;
   }
 }
