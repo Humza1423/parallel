@@ -101,7 +101,7 @@ def prompt(cfg, branch, history, judge):
         instruction = (
             f"Write the next fictional text from {who}. Follow only this speaker's profile and style. "
             "Answer the latest text. Preserve ALL established plans, day, time and location. After agreeing, discuss small details or say goodbye. "
-            "No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
+            "Use your own words. Never copy the previous speaker. No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
             "You may disagree or decline. Respect boundaries. Write one short text under 20 words. "
             'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
             "someone asks to end contact or both have said goodbye."
@@ -123,7 +123,14 @@ def parse(raw, history, judge):
     if not judge:
         if set(obj) != {"text", "end"} or type(obj["end"]) is not bool:
             raise ValueError
-        return {"text": short(obj["text"], 240), "end": obj["end"]}
+        text = short(obj["text"], 240)
+        if (
+            history
+            and len(text.split()) >= 5
+            and text.casefold() == history[-1]["text"].casefold()
+        ):
+            raise ValueError("Copied previous message")
+        return {"text": text, "end": obj["end"]}
     if set(obj) != set(DIMENSIONS):
         raise ValueError
     focus = anchors(history)
@@ -246,6 +253,13 @@ def run(config, model, send, cancelled, fork=None):
                 break
             check()
             requests = [prompt(cfg, i, histories[i], judge) for i in pending]
+            if _attempt:
+                # Reject malformed text, then ask for a fresh object without replaying it.
+                for pair in requests:
+                    pair[0]["content"] += (
+                        " Previous output failed validation. Reply with one compact JSON object. "
+                        "Use plain words and no double quotes inside the string values."
+                    )
             if metrics["calls"] + len(requests) > max_calls:
                 raise RuntimeError("Generation budget exceeded")
             metrics["calls"] += len(requests)

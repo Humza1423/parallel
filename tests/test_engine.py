@@ -94,6 +94,20 @@ class EngineTests(unittest.TestCase):
                 True,
             )
 
+    def test_reject_verbatim_echo_but_allow_short_goodbye(self):
+        text = "I will see you at the library"
+        with self.assertRaises(ValueError):
+            parse(
+                json.dumps({"text": text.upper(), "end": False}),
+                [{"text": text}],
+                False,
+            )
+        self.assertTrue(
+            parse('{"text":"Goodbye!","end":true}', [{"text": "Goodbye!"}], False)[
+                "end"
+            ]
+        )
+
     def test_invalid_evidence(self):
         for mid, note in ((True, "ok"), (3, "ok"), (1, "80% chance")):
             with self.assertRaises(ValueError):
