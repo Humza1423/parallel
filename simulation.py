@@ -3,6 +3,7 @@
 import json
 import re
 import time
+import unicodedata
 from pathlib import Path
 from statistics import median
 
@@ -321,6 +322,50 @@ def split_ending(raw, turn):
     return raw, False
 
 
+class QuotedSource(ValueError):
+    """Never persist a rejected sample in a lane, event stream or log."""
+
+
+def normalized_words(text):
+    return re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold())
+
+
+class SourceIndex:
+    """Match whole short messages and long substrings across output bubbles.
+
+    No n-gram index over a possibly large private thread. Eight-word substring
+    queries search one bounded string whose row delimiters cannot occur in words.
+    """
+
+    def __init__(self, source):
+        self.short = set()
+        self.unsegmented = set()
+        long = []
+        for row in source:
+            tokens = normalized_words(row["text"])
+            if 4 <= len(tokens) <= 8:
+                self.short.add(tuple(tokens))
+            elif len(tokens) > 8:
+                long.append(" " + " ".join(tokens) + " ")
+            elif sum(map(len, tokens)) >= 16:
+                self.unsegmented.add("".join(tokens))
+        self.long = "\n".join(long)
+
+    def matches(self, bubbles):
+        rows = [normalized_words(bubble) for bubble in bubbles]
+        if any("".join(row) in self.unsegmented for row in rows):
+            return True
+        tokens = [w for row in rows for w in row]
+        for i in range(len(tokens) - 3):
+            for n in range(4, min(8, len(tokens) - i) + 1):
+                if tuple(tokens[i : i + n]) in self.short:
+                    return True
+            if self.long and len(tokens) - i >= 8:
+                if " " + " ".join(tokens[i : i + 8]) + " " in self.long:
+                    return True
+        return False
+
+
 def validate_response(raw, source, history, turn):
     if raw.lower() == "<end>" and turn > 1:
         return []
@@ -336,11 +381,9 @@ def validate_response(raw, source, history, turn):
     for msg in bubbles:
         if any(msg.casefold() == m["text"].casefold() for m in history[-8:]):
             raise ValueError("Repeated message")
-        words = msg.casefold().split()
-        if len(words) >= 10:
-            spans = {" ".join(words[j : j + 10]) for j in range(len(words) - 9)}
-            if any(any(s in m["text"].casefold() for s in spans) for m in source):
-                raise ValueError("Long source quotation")
+    index = source if isinstance(source, SourceIndex) else SourceIndex(source)
+    if index.matches(bubbles):
+        raise QuotedSource("Copied source message")
     return bubbles
 
 
@@ -379,6 +422,7 @@ class Runtime:
 
     def simulate(self, run, memory, source, adapters, publish, check):
         started = time.monotonic()
+        quotations = SourceIndex(source)
         branches = run["branches"]
         metrics = run.setdefault(
             "metrics", {"calls": 0, "inputs": 0, "outputs": 0, "elapsedMs": 0}
@@ -453,6 +497,7 @@ class Runtime:
             if not active:
                 continue
             model, tok = self.weights(adapters.get(speaker))
+            copied = set()
             for attempt in range(2):
                 if not active:
                     break
@@ -477,8 +522,14 @@ class Runtime:
                         messages,
                         style,
                         run["topic"],
+                        mode="profile" if i in copied else "retrieval",
                         trace=traces[i],
                     )
+                    if i in copied:
+                        traces[i].update(examples=[], mode="profile", retry="quotation")
+                        req[0]["content"] += (
+                            " Use your own wording. Focus only on their latest message."
+                        )
                     if attempt:
                         req[0]["content"] += (
                             " Generate a fresh, short, natural message or end this exchange."
@@ -493,10 +544,22 @@ class Runtime:
                     try:
                         message, ended = split_ending(raw, turn)
                         bubbles = validate_response(
-                            message, source, branches[i]["messages"], turn
+                            message, quotations, branches[i]["messages"], turn
                         )
                     except ValueError as exc:
-                        if attempt and str(exc) == "Repeated message" and turn > 2:
+                        if isinstance(exc, QuotedSource):
+                            copied.add(i)
+                            metrics["rejectedCopies"] = (
+                                metrics.get("rejectedCopies", 0) + 1
+                            )
+                        if (
+                            attempt
+                            and (
+                                str(exc) == "Repeated message"
+                                or isinstance(exc, QuotedSource)
+                            )
+                            and turn > 2
+                        ):
                             branches[i]["stopReason"] = "repetition"
                             record(i, [])
                         elif not attempt:
