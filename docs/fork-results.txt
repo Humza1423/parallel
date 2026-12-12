@@ -1,0 +1,6 @@
+desktop completed / 9.9s
+desktop completed · 2 of 2 visible turns differ · 3 generations · 3.7s
+desktop fork, export, replay, cancellation passed
+mobile partial / 10.2s
+mobile completed · 2 of 2 visible turns differ · 3 generations · 3.7s
+mobile fork, export, replay, cancellation passed

@@ -45,3 +45,15 @@ On an Apple silicon Mac, run `./setup.sh` and `.venv/bin/python server.py`. Open
 The screenshot run made 28 generations for 24 replies, three reviews and one invalid response. The first reply appeared after 1.64 seconds of engine time. The entire run took 26.031 seconds on an Apple M5. Those numbers describe a single local run. Sampling, text length and other activity on the machine all affect them.
 
 The exercise is a way to read generated dialogue critically. A single model plays every participant and judges its own writing. It can repeat details, invent them or overlook a change of plan. The product uses fictional profiles, sends no messages and makes no prediction about real people.
+
+## Revisiting one decision
+
+![Two continuations after turn two](cookies-example.png)
+
+A fork asks a smaller question. What would happen if Jules changed style after the second message, keeping everything up to that point? Re-running the original experiment would sample a new opening exchange and change the context. A fork instead sends a signed record of the completed original back to the local process.
+
+When a branch reaches its cap or closes naturally, the server computes an HMAC over its experiment ID, branch index, configuration and messages. The key exists only for that process. To start a fork, the server verifies the record, copies the requested prefix, and uses the same speaker rule as before. The model never receives the discarded suffix. This keeps the server from needing a history database. It also means a restart invalidates the proof, and the only way to create a new proof is to generate another original.
+
+If the original cap was four and we keep two messages, that leaves two new turns plus one assessment. Allowing one retry per generation gives a hard limit of six model requests. The user can inspect the results side by side, moving the replay slider as often as they like without another call.
+
+In the desktop capture, Jules's original message proposes a walk in the park. In the alternative, the message offers cinnamon sugar cookies. Sam then mentions cookies as well. Those are direct observations about this generated pair. A style change and sampling variation can both affect the outcome. The comparison labels exact text differences and leaves interpretation to the reader.

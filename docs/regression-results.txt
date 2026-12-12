@@ -1,0 +1,6 @@
+hero COMPLETED / 18.0S
+{'type': 'finish', 'run': '394019436e7a40c284a938b03b592210', 'ms': 17961, 'state': 'completed', 'metrics': {'inputs': 11475, 'outputs': 819, 'calls': 27, 'errors': 0, 'first_ms': 1210}}
+hero passed
+mobile COMPLETED / 10.1S
+{'type': 'finish', 'run': '050bd76b22f545aeacd0f079a9149bf8', 'ms': 10122, 'state': 'completed', 'metrics': {'inputs': 5322, 'outputs': 508, 'calls': 15, 'errors': 0, 'first_ms': 1364}}
+mobile passed
