@@ -11,14 +11,15 @@
   <body>
     <header>
       <div class="logo">
-        <svg aria-hidden="true" viewBox="0 0 42 36">
-          <path d="M0 35 11 1h8L8 35Z" fill="#df4727" />
-          <path d="M11 35 22 1h8L19 35Z" fill="#22756a" />
-          <path d="M22 35 33 1h8L30 35Z" fill="#3854bd" /></svg
+        <svg aria-hidden="true" viewBox="0 0 28 24">
+          <path
+            d="M1 22 9 2h4L5 22ZM8 22l8-20h4l-8 20Zm7 0 8-20h4l-8 20Z"
+            fill="currentColor"
+          /></svg
         >Parallel
       </div>
-      <div id="backend" class="mono">Checking local model…</div>
       <div class="actions">
+        <button id="back" hidden>← Profiles</button>
         <button id="edit" disabled>
           <svg aria-hidden="true" viewBox="0 0 20 20">
             <path d="M1 5h4m4 0h10M1 15h10m4 0h4" />
@@ -26,27 +27,35 @@
             <circle cx="13" cy="15" r="2" /></svg
           >Edit setup
         </button>
-        <button id="launch" class="primary" disabled>Run simulation</button>
+        <div id="head-action"></div>
       </div>
     </header>
     <main>
       <div id="notice" role="alert" hidden></div>
       <section class="source">
-        <div class="mono">Sam &nbsp;/&nbsp; Shared opening</div>
-        <h1 id="quote"></h1>
-        <p id="scenario"></p>
+        <div class="visual" id="visual">
+          <img id="portrait" alt="" width="512" height="512" />
+          <div id="people" aria-label="Choose a fictional partner"></div>
+        </div>
+        <div class="opening">
+          <div class="identity">
+            <span id="name"></span><span id="trait"></span>
+          </div>
+          <h1 id="quote"></h1>
+          <p id="scenario"></p>
+          <div id="intro">
+            <button id="launch" class="primary" disabled>
+              Try three replies
+            </button>
+            <button
+              id="styles"
+              aria-label="Edit your three communication styles"
+            >
+              Warm · Reserved · Direct
+            </button>
+          </div>
+        </div>
       </section>
-      <svg
-        id="paths"
-        viewBox="0 0 1200 60"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <path d="M600 0 C600 42 200 12 200 60" stroke="#d44520" />
-        <path d="M600 0 V60" stroke="#197269" />
-        <path d="M600 0 C600 42 1000 12 1000 60" stroke="#3657bb" />
-        <circle cx="600" cy="5" r="5" />
-      </svg>
       <div id="tabs" aria-label="View conversation"></div>
       <section id="branches" aria-label="Three conversations"></section>
       <div id="track" hidden>
@@ -65,17 +74,13 @@
         </div>
         <button id="compare" class="primary" disabled>Compare ↗</button>
       </div>
-      <div id="intro">
-        What if you could A/B test your personality?
-        <span
-          >Watch three versions of Jules reply to the same fictional Sam.</span
-        >
-      </div>
       <footer>
-        <span id="meta"
-          >Fictional simulation · No messages sent · No history saved</span
+        <span id="backend">Connecting…</span>
+        <span id="meta">Fictional characters</span>
+        <span
+          ><a href="https://github.com/rayanali2">Rayan Ali</a> +
+          <a href="https://github.com/Humza1423">Hamzah Ali</a></span
         >
-        <span>Rayan Ali &nbsp;+&nbsp; Hamzah Ali</span>
       </footer>
     </main>
     <dialog id="setup" aria-labelledby="edittitle">
@@ -84,10 +89,7 @@
           <h2 id="edittitle">Edit setup</h2>
           <button type="button" data-close>Close</button>
         </div>
-        <p>
-          Use fictional details only. Changes start a new comparison and clear
-          this one. Profiles stay fixed for the whole run.
-        </p>
+        <p>Use fictional details. Applying changes clears the current run.</p>
         <div id="fields"></div>
         <label
           >Maximum turns per branch<select name="turns">
@@ -110,8 +112,8 @@
         <button data-close>Close</button>
       </div>
       <p>
-        Model readings of fictional texts may be wrong. Select a note to inspect
-        its cited message. No real outcomes are predicted.
+        Select a reading to see the cited text. Model interpretations can be
+        wrong.
       </p>
       <div id="matrix"></div>
       <div id="stats"></div>

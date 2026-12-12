@@ -1,14 +1,16 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const titles = ["Current", "Reserved", "Assertive"];
+const titles = ["Warm", "Reserved", "Direct"];
+let people;
+const drafts = new Map();
 const labels = {
   scenario: "Scenario",
-  opening: "Sam’s first text",
+  opening: "Opening message",
   user: "Jules · baseline profile",
-  partner: "Sam · shared profile",
-  s0: "Current · style",
+  partner: "Partner profile",
+  s0: "Warm · style",
   s1: "Reserved · style",
-  s2: "Assertive · style",
+  s2: "Direct · style",
 };
 let forks = false;
 let defaults,
@@ -35,31 +37,111 @@ function choose(index) {
     $("branches").children[i].classList.toggle("chosen", index === i);
   });
 }
-function mark(i) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 80 80");
-  svg.setAttribute("aria-hidden", "true");
-  for (let j = 0; j < 12; j++) {
-    const p = document.createElementNS(svg.namespaceURI, "path");
-    if (i === 0) p.setAttribute("d", "M40 5 C77 5 77 75 40 75 C3 75 3 5 40 5");
-    if (i === 1)
-      p.setAttribute("d", "M10 19 L40 5 L70 19 L70 61 L40 75 L10 61 Z");
-    if (i === 2) p.setAttribute("d", "M40 3 L77 68 L3 68 Z");
-    p.setAttribute(
-      "transform",
-      i === 0
-        ? "rotate(" + j * 15 + " 40 40) translate(0 16) scale(1 .6)"
-        : "translate(40 40) rotate(" +
-            j * (i === 1 ? 4 : 6) +
-            ") scale(" +
-            (1 - j * 0.071) +
-            ") translate(-40 -40)",
-    );
-    svg.append(p);
-  }
-  return svg;
+function photo(name) {
+  return "/portraits/" + name.toLowerCase() + ".jpg";
 }
+function selectProfile(name) {
+  if (running || data || config.name === name) return;
+  drafts.set(config.name, config);
+  config = drafts.get(name) || people[name].config;
+  notice();
+  draw();
+}
+function buildChooser() {
+  const names = Object.keys(people);
+  for (const [index, name] of names.entries()) {
+    const b = node("button");
+    const img = node("img");
+    img.src = photo(name);
+    img.alt = "";
+    b.dataset.name = name;
+    b.append(img, node("span", name));
+    b.onclick = () => selectProfile(name);
+    b.onkeydown = (e) => {
+      const next = {
+        ArrowLeft: (index + names.length - 1) % names.length,
+        ArrowRight: (index + 1) % names.length,
+        Home: 0,
+        End: names.length - 1,
+      }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      const btn = $("people").children[next];
+      btn.focus();
+      btn.click();
+    };
+    $("people").append(b);
+  }
+  let x, y;
+  const image = $("portrait");
+  image.ontouchstart = (e) => {
+    x = e.touches[0].clientX;
+    y = e.touches[0].clientY;
+  };
+  image.ontouchend = (e) => {
+    const dx = e.changedTouches[0].clientX - x;
+    if (
+      Math.abs(dx) > 45 &&
+      Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - y)
+    ) {
+      selectProfile(
+        names[
+          (names.indexOf(config.name) + Math.sign(-dx) + names.length) %
+            names.length
+        ],
+      );
+    }
+  };
+}
+function compose() {
+  if (running) return;
+  data = null;
+  selected = 0;
+  notice();
+  draw();
+  $("launch").textContent = "Try three replies";
+}
+$("back").onclick = compose;
+$("styles").onclick = () => {
+  $("edit").click();
+  $("editor").elements.s0.focus();
+};
 function draw(start = false) {
+  document.body.classList.toggle("live", start);
+  $("back").hidden = !start;
+  $("back").disabled = running;
+  $("name").textContent = config.name;
+  $("trait").textContent = people[config.name].trait;
+  $("people").hidden = start;
+  $("intro").hidden = start;
+  (start ? $("head-action") : $("intro")).prepend($("launch"));
+  const portrait = $("portrait");
+  if (portrait.getAttribute("src") !== photo(config.name)) {
+    portrait.src = photo(config.name);
+    portrait.alt = config.name + ", fictional adult";
+    if (!matchMedia("(prefers-reduced-motion:reduce)").matches) {
+      portrait.animate(
+        [
+          { opacity: 0.24, filter: "blur(12px)", transform: "scale(1.065)" },
+          { opacity: 1, filter: "blur(0)", transform: "scale(1)" },
+        ],
+        { duration: 440, easing: "cubic-bezier(.16,1,.3,1)" },
+      );
+      $("quote").animate(
+        [
+          { opacity: 0, transform: "translateY(9px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 370 },
+      );
+    }
+  }
+  for (const b of $("people").children)
+    b.setAttribute("aria-pressed", String(b.dataset.name === config.name));
+  labels.partner = config.name + " · profile";
+  labels.opening = config.name + "’s opening";
+  $("branches").hidden = !start;
+  $("tabs").hidden = !start;
   $("quote").textContent = "“" + config.opening + "”";
   $("scenario").textContent = config.scenario;
   $("branches").replaceChildren();
@@ -70,8 +152,8 @@ function draw(start = false) {
   $("scrub").max = 0;
   $("scrub").value = 0;
   $("at").textContent = "Turn 0";
-  $("meta").textContent =
-    "Fictional simulation · No messages sent · No history saved";
+  $("meta").textContent = "Fictional characters · Nothing sent";
+  if (!start) return;
   titles.forEach((title, i) => {
     const tab = node("button", title, "c" + i);
     tab.onclick = () => choose(i);
@@ -79,13 +161,9 @@ function draw(start = false) {
     const article = node("article", undefined, "c" + i);
     const header = node("div", undefined, "heading");
     const group = node("div");
-    group.append(node("div", "Jules / 0" + (i + 1), "mono"), node("h3", title));
-    header.append(mark(i), group);
-    const body = node(
-      "div",
-      start ? undefined : config.styles[i],
-      start ? "chat" : "copy",
-    );
+    group.append(node("h3", title));
+    header.append(group);
+    const body = node("div", undefined, "chat");
     body.id = "body" + i;
     if (start) {
       body.tabIndex = 0;
@@ -216,6 +294,7 @@ async function launch() {
   following = true;
   $("launch").disabled = true;
   $("edit").disabled = true;
+  $("back").disabled = true;
   for (const b of document.querySelectorAll(".open-fork")) b.disabled = true;
   $("launch").textContent = "Stop";
   $("launch").classList.add("stop");
@@ -235,9 +314,10 @@ async function launch() {
     running = false;
     for (const b of document.querySelectorAll(".open-fork")) b.disabled = false;
     $("edit").disabled = false;
+    $("back").disabled = false;
     $("launch").disabled = !ready;
     $("launch").classList.remove("stop");
-    $("launch").textContent = data ? "Run again" : "Run simulation";
+    $("launch").textContent = data ? "Run again" : "Try three replies";
   }
 }
 function send(path, body) {
@@ -316,7 +396,7 @@ function fill(values) {
   }
   $("editor").elements.turns.value = values.turns;
 }
-$("reset").onclick = () => fill(defaults);
+$("reset").onclick = () => fill(people[config.name].config);
 $("edit").onclick = () => {
   fill(config);
   $("setup").showModal();
@@ -336,18 +416,21 @@ $("editor").onsubmit = (e) => {
       return;
     }
   }
-  config = { ...rest, turns: +turns, styles: [s0, s1, s2] };
+  config = { name: config.name, ...rest, turns: +turns, styles: [s0, s1, s2] };
   data = null;
   selected = 0;
   $("setup").close();
   notice();
   draw();
-  $("launch").textContent = "Run simulation";
+  $("launch").textContent = "Try three replies";
 };
 (async () => {
   try {
-    ({ defaults, ready, forks } = await (await fetch("/config")).json());
+    ({ defaults, ready, forks, people } = await (
+      await fetch("/config")
+    ).json());
     config = defaults;
+    buildChooser();
     draw();
     $("backend").textContent = ready ? "Qwen3 4B · Local" : "Model unavailable";
     if (ready) $("backend").className += " ready";
@@ -357,6 +440,7 @@ $("editor").onsubmit = (e) => {
       );
     $("launch").disabled = !ready;
     $("edit").disabled = false;
+    $("back").disabled = false;
   } catch {
     notice("Start the local server and refresh this page.");
   }
@@ -425,7 +509,7 @@ function openFork(i, turn) {
 function context(turn) {
   const m = original().messages[turn - 1];
   return (
-    (m ? "turn " + turn + " · " + m.speaker : "opening · Sam") +
+    (m ? "turn " + turn + " · " + m.speaker : "opening · " + config.name) +
     "   “" +
     (m?.text || data.config.opening) +
     "”"
@@ -437,14 +521,16 @@ function showCut() {
   $("context").textContent = context(turn);
   $("next-style").disabled = turn % 2 === 1 && remaining === 1;
   $("budget").textContent =
-    (turn % 2 ? "Sam" : "Jules") +
+    (turn % 2 ? config.name : "Jules") +
     " replies next. Up to " +
     remaining +
     " new " +
     (remaining === 1 ? "turn" : "turns") +
     " and one review. " +
     ($("next-style").disabled
-      ? "Only Sam has a turn left. Edit the scenario or choose an earlier turn. "
+      ? "Only " +
+        config.name +
+        " has a turn left. Edit the scenario or choose an earlier turn. "
       : "") +
     (alternative()
       ? "Replaces the previous fork for this style."
