@@ -117,5 +117,74 @@
       <div id="stats"></div>
       <button id="download">Export this run as JSON ↓</button>
     </dialog>
+    <dialog id="fork" aria-labelledby="fork-title">
+      <div class="dialoghead">
+        <div>
+          <span class="mono" id="fork-tag"></span>
+          <h2 id="fork-title">Try another path</h2>
+        </div>
+        <button id="fork-close" type="button">Close</button>
+      </div>
+      <p id="fork-error" role="alert" hidden></p>
+      <form id="fork-editor">
+        <p>
+          Keep the fictional exchange up to a turn. Regenerate only what
+          follows, leaving the original intact.
+        </p>
+        <label>Keep through<select id="cut"></select></label>
+        <blockquote id="context"></blockquote>
+        <label
+          >Scenario from here<textarea
+            id="next-scenario"
+            rows="2"
+            required
+            maxlength="240"
+          ></textarea>
+        </label>
+        <label
+          >Jules’s new style<textarea
+            id="next-style"
+            rows="2"
+            required
+            maxlength="150"
+          ></textarea>
+        </label>
+        <p id="budget"></p>
+        <div class="dialoghead">
+          <button type="button" id="restore-fork">Original settings</button>
+          <button class="primary">Run fork ↗</button>
+        </div>
+      </form>
+      <section id="fork-result" hidden>
+        <blockquote id="shared"></blockquote>
+        <div id="fork-pair">
+          <section>
+            <span class="mono">Original</span>
+            <p id="old-style"></p>
+          </section>
+          <section>
+            <span class="mono">Fork</span>
+            <p id="new-style"></p>
+          </section>
+        </div>
+        <div
+          id="difference"
+          tabindex="0"
+          aria-label="Original and regenerated turns"
+        ></div>
+        <div id="playback">
+          <label for="replay" id="replay-label" class="mono"></label>
+          <input id="replay" aria-label="Replay through turn" type="range" />
+          <button id="end" type="button">Latest</button>
+        </div>
+        <p id="fork-status" role="status"></p>
+        <div class="dialoghead">
+          <button id="again" type="button">Edit fork</button>
+          <button id="fork-export" type="button" class="primary">
+            Export pair ↓
+          </button>
+        </div>
+      </section>
+    </dialog>
   </body>
 </html>

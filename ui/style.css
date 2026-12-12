@@ -637,3 +637,150 @@ select {
     font-size: 29px;
   }
 }
+.open-fork {
+  margin-left: auto;
+  font-size: 13px;
+  padding: 7px 11px;
+  background: #ffffffad;
+  color: var(--tone);
+  white-space: nowrap;
+}
+.forkable {
+  cursor: pointer;
+}
+.forkable:hover {
+  outline: 1px solid var(--tone);
+}
+#fork {
+  width: min(94vw, 850px);
+}
+#fork .mono {
+  color: var(--tone);
+}
+#fork h2 {
+  margin-top: 4px;
+}
+#fork-result {
+  margin-top: 16px;
+}
+#fork blockquote {
+  font-family: var(--serif);
+  font-size: 20px;
+  margin: 12px 0;
+  padding: 12px 17px;
+  background: var(--wash);
+  border-left: 3px solid var(--tone);
+  overflow-wrap: anywhere;
+}
+#fork-pair,
+.paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+}
+#fork-pair {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+#fork-pair p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+#difference {
+  max-height: 35dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.paired {
+  margin: 13px 0;
+}
+.paired > div {
+  padding: 10px;
+  background: white;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.paired > div.changed {
+  background: var(--paper);
+}
+.paired > div.mono {
+  grid-column: 1/-1;
+  background: transparent;
+  padding: 0;
+}
+#playback {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+#replay {
+  flex: 1;
+  min-width: 30px;
+  accent-color: var(--tone);
+}
+#end {
+  font-size: 13px;
+  padding: 7px 10px;
+}
+#fork-status {
+  text-transform: none;
+  font-size: 14px;
+}
+#fork-error {
+  color: #ad3719;
+}
+@media (min-width: 751px) and (max-width: 1100px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .heading .open-fork {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 750px) {
+  #fork {
+    font-size: 14px;
+  }
+  #fork blockquote {
+    font-size: 17px;
+  }
+  #fork-pair,
+  .paired {
+    gap: 6px;
+  }
+  .paired > div {
+    padding: 8px;
+  }
+  #difference {
+    max-height: 40dvh;
+  }
+}
+@media (max-width: 750px) {
+  #fork-result {
+    margin-top: 8px;
+  }
+  #fork blockquote {
+    font-size: 16px;
+    margin: 9px 0;
+    padding: 9px 12px;
+  }
+  #fork-pair {
+    padding: 8px 0;
+  }
+  #fork-status {
+    margin: 6px 0 10px;
+    font-size: 13px;
+  }
+  #playback {
+    margin-top: 4px;
+  }
+  #playback label {
+    margin: 6px 0;
+  }
+  #fork .dialoghead button {
+    white-space: nowrap;
+  }
+}

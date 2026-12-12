@@ -1,5 +1,6 @@
 """Record a real demo against localhost. Requires Playwright, Chrome and FFmpeg."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +13,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
     size = {"width": 1440, "height": 900}
     page = browser.new_page(viewport=size, record_video_dir=tmp, record_video_size=size)
-    page.goto("http://127.0.0.1:7385")
+    page.goto(os.environ.get("PARALLEL_URL", "http://127.0.0.1:7385"))
     expect(page.locator("#launch")).to_be_enabled()
     page.wait_for_timeout(920)
     page.locator("#launch").click()

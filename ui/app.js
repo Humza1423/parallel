@@ -10,6 +10,7 @@ const labels = {
   s1: "Reserved · style",
   s2: "Assertive · style",
 };
+let forks = false;
 let defaults,
   config,
   ready = false,
@@ -158,7 +159,10 @@ function receive(event) {
       showMessage(i, event.message);
       el.querySelector("progress").value = event.message.id;
     }
-    if (event.type === "complete") branch.done = event.reason;
+    if (event.type === "complete") {
+      branch.done = event.reason;
+      if (event.receipt) receipts.set(branch, event.receipt);
+    }
     if (event.type === "evaluation") branch.notes = event.result;
     if (event.type === "failure") branch.error = event.reason;
     const phase =
@@ -171,6 +175,7 @@ function receive(event) {
   }
   if (event.type === "finish") {
     data.finish = event;
+    if (forks) enableForks();
     $("status").textContent =
       event.state + " / " + (event.ms / 1000).toFixed(1) + "s";
     $("compare").disabled = !data.branches.some((b) => b.messages.length);
@@ -211,20 +216,12 @@ async function launch() {
   following = true;
   $("launch").disabled = true;
   $("edit").disabled = true;
+  for (const b of document.querySelectorAll(".open-fork")) b.disabled = true;
   $("launch").textContent = "Stop";
   $("launch").classList.add("stop");
   $("status").textContent = "Generating…";
   try {
-    const response = await send("/run", config);
-    if (!response.ok) throw Error(await response.json());
-    let buffer = "";
-    for await (const block of response.body.pipeThrough(
-      new TextDecoderStream(),
-    )) {
-      const lines = (buffer + block).split("\n");
-      buffer = lines.pop();
-      for (const line of lines) if (line) receive(JSON.parse(line));
-    }
+    await stream("/run", config, receive);
     if (!data?.finish) throw Error("Disconnected before this run finished.");
   } catch (error) {
     notice(error.message);
@@ -236,6 +233,7 @@ async function launch() {
     }
   } finally {
     running = false;
+    for (const b of document.querySelectorAll(".open-fork")) b.disabled = false;
     $("edit").disabled = false;
     $("launch").disabled = !ready;
     $("launch").classList.remove("stop");
@@ -287,18 +285,21 @@ $("compare").onclick = () => {
     m.outputs +
     " output tokens · " +
     m.errors +
-    " invalid responses";
+    (m.errors === 1 ? " invalid response" : " invalid responses");
   $("review").showModal();
 };
 $("download").onclick = () => {
+  download(data, "parallel-" + data.run.slice(0, 8));
+};
+function download(value, name) {
   const link = node("a");
   link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
   );
-  link.download = "parallel-" + data.run.slice(0, 8) + ".json";
+  link.download = name + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-};
+}
 function fill(values) {
   $("fields").replaceChildren();
   for (const [field, text] of Object.entries(labels)) {
@@ -345,7 +346,7 @@ $("editor").onsubmit = (e) => {
 };
 (async () => {
   try {
-    ({ defaults, ready } = await (await fetch("/config")).json());
+    ({ defaults, ready, forks } = await (await fetch("/config")).json());
     config = defaults;
     draw();
     $("backend").textContent = ready ? "Qwen3 4B · Local" : "Model unavailable";
@@ -360,3 +361,312 @@ $("editor").onsubmit = (e) => {
     notice("Start the local server and refresh this page.");
   }
 })();
+
+// A new run releases the prior branch keys. Proofs stay out of the JSON export.
+const receipts = new WeakMap(),
+  alternatives = new WeakMap();
+let branchIndex = 0,
+  forkBusy = false,
+  followFork = true;
+
+async function stream(path, body, consume) {
+  const response = await send(path, body);
+  if (!response.ok) throw Error(await response.json());
+  let buffer = "";
+  for await (const block of response.body.pipeThrough(
+    new TextDecoderStream(),
+  )) {
+    const lines = (buffer + block).split("\n");
+    buffer = lines.pop();
+    for (const line of lines) if (line) consume(JSON.parse(line));
+  }
+}
+function enableForks() {
+  data.branches.forEach((branch, i) => {
+    if (!receipts.has(branch)) return;
+    const button = node("button", "Fork", "open-fork");
+    button.id = "fork-" + i;
+    button.title = "Continue from a turn in " + branch.title;
+    button.onclick = () => openFork(i);
+    $("branches").children[i].querySelector(".heading").append(button);
+    branch.messages.slice(0, -1).forEach((msg) => {
+      const bubble = $("b" + i + "m" + msg.id).querySelector("div");
+      bubble.title = "Fork after turn " + msg.id;
+      bubble.classList.add("forkable");
+      bubble.onclick = () => openFork(i, msg.id);
+    });
+  });
+}
+const original = () => data.branches[branchIndex];
+const alternative = () => alternatives.get(original());
+function forkError(msg = "") {
+  $("fork-error").hidden = !msg;
+  $("fork-error").textContent = msg;
+}
+function openFork(i, turn) {
+  if (running || forkBusy) return;
+  branchIndex = i;
+  forkError();
+  $("fork").className = "c" + i;
+  $("fork-tag").textContent = original().title + " / Fictional";
+  if (turn === undefined && alternative()) {
+    forkResult();
+  } else {
+    editFork(
+      turn ??
+        (+$("scrub").value < original().messages.length
+          ? +$("scrub").value
+          : Math.max(0, original().messages.length - 2)),
+    );
+  }
+  $("fork").showModal();
+  $("fork").scrollTop = 0;
+}
+function context(turn) {
+  const m = original().messages[turn - 1];
+  return (
+    (m ? "turn " + turn + " · " + m.speaker : "opening · Sam") +
+    "   “" +
+    (m?.text || data.config.opening) +
+    "”"
+  );
+}
+function showCut() {
+  const turn = +$("cut").value;
+  const remaining = data.config.turns - turn;
+  $("context").textContent = context(turn);
+  $("next-style").disabled = turn % 2 === 1 && remaining === 1;
+  $("budget").textContent =
+    (turn % 2 ? "Sam" : "Jules") +
+    " replies next. Up to " +
+    remaining +
+    " new " +
+    (remaining === 1 ? "turn" : "turns") +
+    " and one review. " +
+    ($("next-style").disabled
+      ? "Only Sam has a turn left. Edit the scenario or choose an earlier turn. "
+      : "") +
+    (alternative()
+      ? "Replaces the previous fork for this style."
+      : "This fork stays in this tab.");
+}
+$("cut").onchange = showCut;
+function settingsForFork(usePrevious) {
+  const saved = usePrevious ? alternative() : null;
+  $("next-scenario").value = saved?.scenario || data.config.scenario;
+  $("next-style").value = saved?.style || data.config.styles[branchIndex];
+}
+function editFork(turn) {
+  forkError();
+  $("fork-editor").hidden = false;
+  $("fork-result").hidden = true;
+  $("fork-title").textContent = "Try another path";
+  $("cut").replaceChildren();
+  original().messages.forEach((m, n) => {
+    const label = n
+      ? "Turn " + n + " · " + original().messages[n - 1].speaker
+      : "Opening only";
+    $("cut").add(new Option(label, n));
+  });
+  $("cut").value = turn;
+  settingsForFork(true);
+  showCut();
+}
+$("restore-fork").onclick = () => settingsForFork(false);
+$("again").onclick = () => editFork(alternative().turn);
+$("fork-close").onclick = async () => {
+  if (!forkBusy) {
+    $("fork").close();
+    return;
+  }
+  $("fork-close").disabled = true;
+  try {
+    await send("/cancel", { run: alternative().run });
+  } catch {
+    forkError("Could not reach the model. Close this tab to disconnect.");
+  }
+};
+$("fork").oncancel = (e) => {
+  if (forkBusy) {
+    e.preventDefault();
+    $("fork-close").click();
+  }
+};
+function busy(value) {
+  forkBusy = value;
+  $("fork-close").textContent = value ? "Stop" : "Close";
+  $("fork-close").disabled = value;
+  $("again").disabled = value;
+  $("fork-export").disabled = value;
+  $("fork-editor").querySelector(".primary").disabled = value;
+}
+$("fork-editor").onsubmit = async (e) => {
+  e.preventDefault();
+  if (forkBusy) return;
+  const src = original();
+  const request = {
+    branch: branchIndex,
+    parent: data.run,
+    config: data.config,
+    messages: src.messages,
+    receipt: receipts.get(src),
+    turn: +$("cut").value,
+    scenario: $("next-scenario").value.trim(),
+    style: $("next-style").value.trim(),
+  };
+  if (!request.scenario || !request.style)
+    return forkError("Enter a fictional scenario and communication style.");
+  forkError();
+  busy(true);
+  let fork;
+  try {
+    await stream("/fork", request, (event) => {
+      if (
+        event.type === "start" &&
+        event.fork?.parent === data.run &&
+        event.fork?.branch === branchIndex
+      ) {
+        fork = {
+          ...event.fork,
+          run: event.run,
+          scenario: event.config.scenario,
+          style: event.config.styles[branchIndex],
+          messages: src.messages.slice(0, event.fork.turn),
+          budget: event.max_calls,
+        };
+        alternatives.set(src, fork);
+        $("fork-" + branchIndex).textContent = "View fork";
+        $("fork-close").disabled = false;
+        forkResult();
+      }
+      if (!fork || event.run !== fork.run) return;
+      if (
+        event.type === "message" &&
+        event.branch === branchIndex &&
+        event.message.id === fork.messages.length + 1
+      ) {
+        fork.messages.push(event.message);
+        if (followFork) renderPair(fork.messages.length);
+      }
+      if (event.type === "complete")
+        $("fork-status").textContent = "Reviewing the new transcript…";
+      if (event.type === "evaluation") fork.notes = event.result;
+      if (event.type === "failure") fork.error = event.reason;
+      if (event.type === "finish") {
+        fork.finish = event;
+        renderPair(
+          followFork
+            ? Math.max(fork.messages.length, src.messages.length)
+            : +$("replay").value,
+        );
+      }
+    });
+    if (!fork?.finish)
+      throw Error("Disconnected. Any received turns are still available.");
+  } catch (err) {
+    if (fork) {
+      fork.error = "Disconnected";
+      renderPair(fork.messages.length);
+    }
+    forkError(err.message);
+  } finally {
+    busy(false);
+  }
+};
+function forkResult() {
+  const f = alternative();
+  followFork = true;
+  $("fork-editor").hidden = true;
+  $("fork-result").hidden = false;
+  $("fork").scrollTop = 0;
+  $("fork-title").textContent = "Two paths";
+  $("shared").textContent = "Shared through " + context(f.turn);
+  const changed = f.scenario !== data.config.scenario;
+  $("old-style").textContent =
+    data.config.styles[branchIndex] +
+    (changed ? " · " + data.config.scenario : "");
+  $("new-style").textContent = f.style + (changed ? " · " + f.scenario : "");
+  renderPair(
+    f.finish
+      ? Math.max(f.messages.length, original().messages.length)
+      : f.messages.length,
+  );
+}
+function renderPair(turn) {
+  const src = original(),
+    f = alternative(),
+    box = $("difference");
+  const max =
+    f.finish?.state === "completed"
+      ? Math.max(f.messages.length, src.messages.length)
+      : f.messages.length;
+  turn = Math.min(max, turn);
+  const min = Math.min(f.turn + 1, max);
+  $("replay").min = min;
+  $("replay").max = max;
+  $("replay").value = turn;
+  $("playback").hidden = max <= min;
+  $("replay-label").textContent = "Turn " + turn;
+  box.replaceChildren();
+  let changed = 0;
+  for (let n = f.turn + 1; n <= turn; n++) {
+    const prev = src.messages[n - 1],
+      next = f.messages[n - 1];
+    const same = prev?.text === next?.text;
+    if (!same) changed++;
+    const row = node("div", undefined, "paired");
+    const label = node(
+      "div",
+      (prev || next).speaker +
+        " / " +
+        n +
+        " · " +
+        (same
+          ? "Same wording"
+          : !prev
+            ? "Fork only"
+            : !next
+              ? "Original only"
+              : "Changed"),
+      "mono",
+    );
+    row.append(
+      label,
+      node("div", prev?.text || "No turn"),
+      node("div", next?.text || "No turn", same ? "" : "changed"),
+    );
+    box.append(row);
+  }
+  box.scrollTop = box.scrollHeight;
+  $("fork-status").textContent = f.finish
+    ? (f.error || f.finish.state) +
+      " · " +
+      changed +
+      " of " +
+      (turn - f.turn) +
+      " visible turns differ · " +
+      f.finish.metrics.calls +
+      " generations · " +
+      (f.finish.ms / 1000).toFixed(1) +
+      "s"
+    : f.error || "Generating on this Mac…";
+}
+$("replay").oninput = () => {
+  followFork = $("replay").value === $("replay").max;
+  renderPair(+$("replay").value);
+};
+$("end").onclick = () => {
+  followFork = true;
+  renderPair(+$("replay").max);
+};
+$("fork-export").onclick = () => {
+  download(
+    {
+      parent: data.run,
+      config: data.config,
+      original: original(),
+      fork: alternative(),
+    },
+    "parallel-pair-" + alternative().run.slice(0, 8),
+  );
+};

@@ -1,6 +1,7 @@
 """Run against the live localhost MLX server. No provider substitution."""
 
 import json
+import os
 import pathlib
 import sys
 
@@ -21,7 +22,7 @@ with sync_playwright() as pw:
                 errors.append(msg.text) if msg.type == "error" else None
             ),
         )
-        page.goto("http://127.0.0.1:7385")
+        page.goto(os.environ.get("PARALLEL_URL", "http://127.0.0.1:7385"))
         launch = page.locator("#launch")
         expect(launch).to_be_enabled()
         name = "mobile" if mobile else "hero"
