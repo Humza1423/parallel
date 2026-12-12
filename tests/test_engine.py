@@ -17,7 +17,7 @@ class Probe:
             check()
             reply = {"text": f"branch-{i}", "end": False}
             if judge:
-                reply = {k: [msg["id"], "Note"] for k, msg in item["focus"].items()}
+                reply = {k: "Note" for k in item["focus"]}
             if self.bad and item.get("style") == DEFAULTS["styles"][1]:
                 reply = {}
             yield i, json.dumps(reply), 10, 2
@@ -78,6 +78,21 @@ class EngineTests(unittest.TestCase):
                 True,
             )
         self.assertEqual({m["id"] for m in anchors(history[:2]).values()}, {1})
+
+    def test_server_owns_evidence(self):
+        raw = json.dumps({k: "Note" for k in DIMENSIONS})
+        h = [{"id": 0, "text": "Hi"}, {"id": 1, "text": "Okay"}]
+        valid = parse(raw, h, True)
+        self.assertEqual(valid["Tone"], [1, "Note"])
+        h[-1]["id"] = 9
+        with self.assertRaises(ValueError):
+            parse(raw, h, True)
+        with self.assertRaises(ValueError):
+            parse(
+                json.dumps({k: "80% chance" for k in DIMENSIONS}),
+                [{}, {"id": 1, "text": "Hi"}],
+                True,
+            )
 
     def test_invalid_evidence(self):
         for mid, note in ((True, "ok"), (3, "ok"), (1, "80% chance")):

@@ -43,6 +43,7 @@ with sync_playwright() as pw:
         expect(page.locator("#b1m3")).to_be_attached(timeout=90000)
         if mobile:
             page.locator("#tabs button").nth(1).click()
+        page.wait_for_timeout(350)
         capture("-live")
         expect(page.locator("#compare")).to_be_enabled(timeout=180000)
         print(name, page.locator("#status").inner_text(), flush=True)

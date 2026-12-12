@@ -12,8 +12,8 @@ DEFAULTS = dict(
     partner="Sam is friendly but tired after a hectic week. Prefers something low-key, can say no.",
     styles=[
         "Warm and curious. Ask a follow-up question when useful.",
-        "Keep it casual, courteous and brief. Use five words or fewer.",
-        "Be assertive. State a preference and offer a specific plan without pressure.",
+        "Reply casually in a short, courteous phrase. No extra explanation.",
+        "Be direct. Suggest one plan, then stick to it. Respect limits.",
     ],
     turns=8,
 )
@@ -84,11 +84,9 @@ def prompt(cfg, branch, history, judge):
             "Review this fictional text exchange. Describe observable language only, never real intentions, "
             "predictions, attraction, probabilities or diagnoses. For each item in focus, comment ONLY "
             "on that single specific message in its prior context, under 12 words. If there is no explicit "
-            "boundary or tension, say so. Tone describes language. Copy each assigned integer id exactly. "
+            "boundary or tension, say so. Tone describes language. Return one string per key. "
             "Return only JSON matching "
-            + json.dumps(
-                {k: [msg["id"], "observation"] for k, msg in data["focus"].items()}
-            )
+            + json.dumps({k: "observation" for k in DIMENSIONS})
         )
     else:
         is_user = len(history) % 2 == 1
@@ -96,9 +94,10 @@ def prompt(cfg, branch, history, judge):
         data.update(speaker=who, profile=cfg["user" if is_user else "partner"])
         if is_user:
             data.update(style=cfg["styles"][branch])
+        data["reply_to"] = history[-1]["text"]
         instruction = (
             f"Write the next fictional text from {who}. Follow only this speaker's profile and style. "
-            "Answer the latest text. Honor suggested dates and locations when possible. Avoid repeating earlier lines. "
+            "Answer the latest text. Preserve ALL established plans, day, time and location. After agreeing, discuss small details or say goodbye. "
             "No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
             "You may disagree or decline. Respect boundaries. Write one short text under 20 words. "
             'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
@@ -124,11 +123,15 @@ def parse(raw, history, judge):
         return {"text": short(obj["text"], 240), "end": obj["end"]}
     if set(obj) != set(DIMENSIONS):
         raise ValueError
-    for key, pair in obj.items():
-        if not isinstance(pair, list) or len(pair) != 2:
-            raise ValueError
-        mid, note = pair
-        if type(mid) is not int or mid != anchors(history)[key]["id"]:
+    focus = anchors(history)
+    for key, note in obj.items():
+        mid = focus[key]["id"]
+        if (
+            type(mid) is not int
+            or mid < 1
+            or mid >= len(history)
+            or history[mid] is not focus[key]
+        ):
             raise ValueError
         note = short(note, 180)
         if re.search(
