@@ -6,16 +6,22 @@ Hardware was an Apple M5 Mac with 24 GiB unified memory. Checks used Python 3.12
 
 | Check | Observed result |
 | --- | --- |
-| Python tests | 56 passed, plus 28 subtests |
-| Web tests | 11 passed, including exact drafts, custom controls and multi-bubble forks |
+| Python tests | 71 passed, plus 28 subtests |
+| Web tests | 28 passed, including exact drafts, custom controls and multi-bubble forks |
 | Production build | TypeScript and Vite passed. Both locally served fonts loaded in Chrome |
 | Chrome import | Selected one synthetic ZIP, excluded a message, updated the same thread, corrected a profile and deleted it |
-| Real MLX over HTTP | Two JSON pages produced 16 source messages. Draft plus two alternatives completed with 10 inference calls in 20.03 s |
-| Fork | Preserved the prefix and both untouched lanes. Three calls in 4.53 s. Deletion removed the test import |
+| Real MLX over HTTP | Two JSON pages produced 16 source messages. Draft plus two alternatives completed with 11 inference calls in 34.58 s |
+| Fork | Preserved the prefix and both untouched lanes. Four calls in 9.56 s. Deletion removed the test import |
 | Browser | Tested 1440 × 900 and 390 × 844, including theme, topic, custom voice, timeline, lane changes, profile controls and reconnect |
 | Local storage | Encrypted database reopened with Keychain key, retained a fictional run, and returned the saved run by its URL |
 | Remote gate | Simulated a tailnet request with correct, wrong and missing owner identity. No live phone or Tailscale test |
-| QLoRA | A real adapter was trained in memory and reloaded. [Bench and limitations](../training.md) |
+| QLoRA | [Measured synthetic backtest](held-out.md) with 70 optimizer steps and 64 generated replies. The copy check blocked eligibility. |
+
+[Watch the backtest](review.mp4) · [Compare results](backtest.png). The browser checked the actual service response against the displayed bits per token, restored the ballot on reload and generated three independent lanes. It submitted an automated tie. Real people supplied no messages or votes. A source-copy retry fired once while recording. The final three branches completed in 70.48 seconds with 11 model calls. The recording accelerates the two inference waits by 16× and 10× respectively. Its one-session example scored 8.357 bits per token for the plain model and 8.994 with retrieval. This case favored the plain model.
+
+Benchmark sampling deliberately shares a seed across configurations. A subsequent change isolates the sampler of each interactive run and fork from the last benchmark draw. The HTTP run and fork above used this final version and asserted distinct seeds, unchanged sibling lanes, and successful deletion.
+
+## Previous capture
 
 [Watch the browser run at 4× speed](walkthrough-4x.mp4). The recorded default simulation took 83.44 s under concurrent load, with 27 model calls, 13,684 input tokens and 233 output tokens. The screen capture also includes setup, comparison and retrieval inspection. This recording preceded the last change to stop after agreements. The first cold reply in this capture exceeded the five-second warm target. A warm first-reply performance guarantee has not been established.
 

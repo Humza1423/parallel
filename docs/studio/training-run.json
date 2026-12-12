@@ -1,0 +1,122 @@
+{
+  "fixture": "tests/live_backtest.py",
+  "training_enabled": true,
+  "train_seconds": 213.05,
+  "training": {
+    "steps": 70,
+    "parameters": 655360,
+    "supervised_tokens": 425,
+    "base_loss": 8.979368932038835,
+    "validation_loss": 1.4978382888349515,
+    "train_loss": 4.142270220588236
+  },
+  "eval_seconds": 273.02,
+  "report": {
+    "modes": {
+      "base": {
+        "word_count": 26.375,
+        "length_error": 21.625,
+        "token_f1": 0.050078100929250226,
+        "question_match": 0.3125,
+        "copy_rate": 0,
+        "repeated_trigrams": 0.0,
+        "empty_rate": 0,
+        "samples": 16,
+        "situations": 8,
+        "bits_per_token": 13.891379222348927,
+        "scored_tokens": 51,
+        "scored_situations": 8,
+        "truncated_replies": 0,
+        "better_than_base": 0,
+        "delta_bits": 0.0,
+        "delta_interval95": null
+      },
+      "profile": {
+        "word_count": 16.75,
+        "length_error": 12.125,
+        "token_f1": 0.03922026674996727,
+        "question_match": 0.25,
+        "copy_rate": 0,
+        "repeated_trigrams": 0.0,
+        "empty_rate": 0,
+        "samples": 16,
+        "situations": 8,
+        "bits_per_token": 12.893589891339701,
+        "scored_tokens": 51,
+        "scored_situations": 8,
+        "truncated_replies": 0,
+        "better_than_base": 7,
+        "delta_bits": -0.9977893310092273,
+        "delta_interval95": [
+          -1.6021015089293633,
+          -0.504165422279763
+        ]
+      },
+      "retrieval": {
+        "word_count": 7.25,
+        "length_error": 2.5,
+        "token_f1": 0.28669871794871793,
+        "question_match": 0.5,
+        "copy_rate": 0,
+        "repeated_trigrams": 0.0,
+        "empty_rate": 0,
+        "samples": 16,
+        "situations": 8,
+        "bits_per_token": 3.6612078196285767,
+        "scored_tokens": 51,
+        "scored_situations": 8,
+        "truncated_replies": 0,
+        "better_than_base": 8,
+        "delta_bits": -10.23017140272035,
+        "delta_interval95": [
+          -12.917694453065158,
+          -8.293487295660235
+        ]
+      },
+      "adapter": {
+        "word_count": 3.3125,
+        "length_error": 1.4375,
+        "token_f1": 0.5292207792207793,
+        "question_match": 0.875,
+        "copy_rate": 0.1875,
+        "repeated_trigrams": 0.0,
+        "empty_rate": 0,
+        "samples": 16,
+        "situations": 8,
+        "bits_per_token": 0.8787357168106548,
+        "scored_tokens": 51,
+        "scored_situations": 8,
+        "truncated_replies": 0,
+        "better_than_base": 8,
+        "delta_bits": -13.012643505538273,
+        "delta_interval95": [
+          -15.420030258789918,
+          -10.795646014135034
+        ]
+      }
+    },
+    "experiment": {
+      "seed": 730,
+      "speaker": "partner",
+      "memory": "semantic+lexical",
+      "train_count": 70,
+      "validation_count": 15,
+      "holdout_count": 15,
+      "train_sessions": 70,
+      "validation_sessions": 15,
+      "test_sessions": 15
+    },
+    "judged": 0,
+    "total": 8,
+    "required": 8,
+    "candidate": "adapter",
+    "baseline": "retrieval",
+    "repeats": 2,
+    "wins": null,
+    "losses": null,
+    "ties": 0,
+    "lower95": null,
+    "promote": false,
+    "reason": "Finish the blind comparisons."
+  }
+}

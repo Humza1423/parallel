@@ -4,9 +4,9 @@
 
 What changes when you say the same thing three different ways? Choose a moment in a conversation and watch three versions of your texting style play through it. Every lane has its own copy of a simulated conversation partner. Everything stays in Parallel.
 
-![Three independent simulations on the same starting conversation](docs/studio/conversation.png)
+![Conversation and three editable voices](docs/studio/workspace.png)
 
-[Watch the 24-second demo at 4×](docs/studio/walkthrough-4x.mp4) · [Draft and custom personality](docs/studio/draft.png) · [Verification](docs/studio/verification.md)
+[Watch the 35-second demo with inference waits sped up](docs/studio/review.mp4) · [Measured training results](docs/studio/held-out.md) · [Verification](docs/studio/verification.md)
 
 ## Start on Apple silicon
 
@@ -46,11 +46,21 @@ The history engine measures each speaker’s style and constructs a timeline of 
 
 Private agent histories are independent. A turn in one lane never becomes another lane's input. Simulated messages never train the models. Comparisons use transcript measurements and cited phrases. They describe generated interactions and cannot tell you what someone actually feels or will do. The model can repeat itself, miss context or invent details.
 
+## Test it against history
+
+Select **Backtest** in the conversation header, choose either speaker, then **Start backtest**. Maya, Tess and Nina have short fictional histories. For imported chats, use a speaker with replies in at least three sessions separated by gaps of six hours or more. Training permission is separate.
+
+Parallel splits the conversation chronologically. The earliest sessions supply the writing profile and search index. The model sees only the lead-in to each test reply. It generates several alternatives, and you compare a pair without knowing which system wrote which. You can close the tab and return to the same test. After the votes, compare log loss, length, wording, punctuation and copying. A lower loss means the observed messages were more probable under the model. This tells you nothing certain about the person's next decision.
+
+![Review two anonymous replies](docs/studio/blind.png)
+
+[How scoring works](docs/studio/held-out.md) · [Results](docs/studio/backtest.png) · [Phone](docs/studio/mobile-result.png)
+
 ## Train and evaluate
 
 In **Profiles → Local training**, record separate permission from both people, save and select the target speaker. At least 100 usable reply turns from that speaker across three sessions are required. An adapter changes only a small set of weights, learned by predicting the target speaker's text from earlier turns. Training competes with generation for the same GPU, so jobs run one at a time.
 
-Use **Evaluate** to compare the base model, profile, retrieval and adapter. Budget for up to 1,000 generations. Blind review compares the personalized baseline with the adapter. At least eight independent test situations, a lower 95% Wilson bound above 50% for wins and no increase in measured copying are required before you can activate. You can roll back. A short history can support retrieval without qualifying for training. [Training internals, commands and measured limitations](docs/training.md).
+Use **Evaluate** to compare the base model, profile, retrieval and adapter. The default covers up to eight situations with two samples per mode, or 64 generations. Blind review compares the personalized baseline with the adapter. At least eight independent test situations, a lower 95% Wilson bound above 50% for wins and no increase in measured copying are required before you can activate. You can roll back. A short history can support retrieval without qualifying for training. [Training internals, commands and measured limitations](docs/training.md).
 
 ## Data and access
 
@@ -65,9 +75,10 @@ The service binds to loopback. It trusts the local Mac account. On a shared or u
 (cd web && npm test && npm run build)
 .venv/bin/python server.py --ephemeral --port 7391
 # in a second terminal from the repo root
+.venv/bin/python tests/live_backtest.py --limit 3 --repeats 2
 PYTHONPATH=. .venv/bin/python tests/live_studio.py
 (cd web && ../.venv/bin/python tests/imports.py)
-(cd web && PARALLEL_URL=http://127.0.0.1:7391 PARALLEL_RUN=1 ../.venv/bin/python tests/browser.py)
+(cd web && ../.venv/bin/python tests/live_review.py)
 ```
 
 Browser checks require Chrome. The live checks use real MLX inference. Timing and wording vary with workload and sampling. The earlier fictional prototype remains in Git history and the older regression modules. Its screenshots and performance numbers describe that earlier version.

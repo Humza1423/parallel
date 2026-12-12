@@ -86,6 +86,7 @@ try:
             ),
         )["id"]
     )
+    assert 0 <= run["samplingSeed"] < 2**31
     assert run["branches"][0]["messages"][0]["text"] == draft
     fork = finish(
         post(
@@ -93,6 +94,7 @@ try:
             json=dict(branch=1, through=1, style="Keep this simple and friendly."),
         )["id"]
     )
+    assert fork["samplingSeed"] != run["samplingSeed"]
     assert (
         fork["branches"][0] == run["branches"][0]
         and fork["branches"][2] == run["branches"][2]
