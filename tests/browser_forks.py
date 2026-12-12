@@ -2,12 +2,15 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 url = os.environ.get("PARALLEL_URL", "http://127.0.0.1:7385")
+dest = Path(os.environ.get("PARALLEL_SCREENS", root / "docs"))
+dest.mkdir(exist_ok=True, parents=True)
 
 
 def exercise(browser, mobile):
@@ -27,15 +30,29 @@ def exercise(browser, mobile):
 
     def capture(stage):
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
-        page.screenshot(path=root / "docs" / ("fork-" + name + stage + ".png"))
+        page.screenshot(path=dest / ("fork-" + name + stage + ".png"))
 
+    expect(get("#launch")).to_be_enabled(timeout=30000)
+    page.wait_for_timeout(550)
+    page.screenshot(path=dest / (name + "-setup.png"))
     get("#edit").click()
     get("[name=turns]").select_option("4")
     get("#editor .primary").click()
     get("#launch").click()
+    if mobile:
+        expect(get("#b1m1")).to_be_attached(timeout=95000)
+        get("#tabs button").nth(1).click()
+        page.wait_for_timeout(400)
+        page.screenshot(path=dest / "mobile-live.png")
     expect(get("#fork-1")).to_be_attached(timeout=180000)
     if mobile:
         get("#tabs button").nth(1).click()
+        page.wait_for_timeout(400)
+        page.screenshot(path=dest / "mobile.png")
+        get("#compare").click()
+        page.wait_for_timeout(450)
+        page.screenshot(path=dest / "mobile-notes.png")
+        get("#review [data-close]").click()
     expect(get("#fork-1")).to_be_visible()
     print(name, get("#status").text_content(), flush=True)
     original = get("#body1 .msg div").all_text_contents()
@@ -45,7 +62,7 @@ def exercise(browser, mobile):
     page.keyboard.press("Enter")
     get("#cut").select_option("2" if len(original) > 2 else "1")
     get("#next-style").fill(
-        "Be expressive. Ask Maya what to bring and explain why you’re excited."
+        "Ask one warm question about what Maya would enjoy. Show interest without pressure."
     )
     if mobile:
         assert get("#next-scenario").evaluate(
@@ -94,6 +111,6 @@ def exercise(browser, mobile):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
-    for mobile in (False, True):
+    for mobile in (True,) if "--mobile" in sys.argv else (False, True):
         exercise(browser, mobile)
     browser.close()

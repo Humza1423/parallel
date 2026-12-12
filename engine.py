@@ -13,7 +13,7 @@ PEOPLE = {
         "trait": "Thoughtful",
         "scenario": "You met for coffee last week. This would be your second date.",
         "opening": "I know I went quiet. Are you still free Saturday?",
-        "partner": "Maya, 26, likes quiet dates. She has been tired lately. Respond softly to one detail. Keep plans low-key.",
+        "partner": "Maya, 26, would like another quiet coffee date. Ask what Jules prefers or acknowledge their choice. Keep plans simple. No gifts or errands.",
     },
     "Tess": {
         "trait": "Playful",
@@ -118,7 +118,9 @@ WHEN = re.compile(
 )
 PERSONAL = re.compile(
     r"(?i)\b(?:my (?:mom|mum|dad|brother|sister|son|daughter|kids|wife|husband|"
-    r"ex|dog|cat|boss|job|office)|I (?:live in|work (?:for|at)|grew up|was born))\b"
+    r"ex|dog|cat|boss|job|office)|I (?:live in|work (?:for|at)|grew up|was born|"
+    r"remember|was reading|used to)|we (?:talked about|discussed)|you (?:told me|mentioned)|"
+    r"last time|I['’]ve always)\b"
 )
 
 
@@ -174,7 +176,7 @@ def prompt(cfg, branch, history, judge, retry=False):
             f"Text as {who}, a fictional adult. Reply to the latest text in casual English. "
             "In the scenario, you means Jules. Speak only as yourself. Follow your profile and style. "
             "Use contractions and simple complete thoughts. Aim for 5 to 12 words unless the style asks for less. "
-            "Respond naturally to their last message. Avoid lists, slogans or unrelated props. Stay in English. "
+            "Reply in English about their last message. Leave out gifts, items to bring, lists and slogans. "
             "No invented dates, clock times, numbers, named places, memories or personal facts. Never copy another reply. "
             "Respect a no. Do not pressure anyone. If a plan is agreed, acknowledge it and wrap up. "
         )

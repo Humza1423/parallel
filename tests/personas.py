@@ -127,6 +127,34 @@ with sync_playwright() as pw:
             get("#latest").click()
         else:
             get("#review [data-close]").click()
+        if (
+            name == "Maya"
+            and get("#fork-1").count()
+            and len(run["branches"][1]["messages"]) >= 3
+        ):
+            mobile(True)
+            get("#tabs button").nth(1).click()
+            get("#scrub").fill("2")
+            get("#fork-1").click()
+            get("#next-style").fill(
+                "Ask one warm question about what Maya would enjoy. Show interest without pressure."
+            )
+            shot("fork-mobile-edit")
+            get("#fork-editor .primary").click()
+            expect(get("#fork-export")).to_be_visible(timeout=30000)
+            expect(get("#fork-export")).to_be_enabled(timeout=200000)
+            shot("fork-mobile")
+            print("Phone fork", get("#fork-status").text_content(), flush=True)
+            with p.expect_download() as saved:
+                get("#fork-export").click()
+            pair = json.loads(saved.value.path().read_text())
+            f = pair["fork"]
+            assert f["messages"][:2] == run["branches"][1]["messages"][:2]
+            assert f["finish"]["metrics"]["calls"] <= 6
+            if f["finish"]["state"] != "completed":
+                failures.append("Phone fork")
+            get("#fork-close").click()
+            mobile(False)
         get("#back").click()
     b.close()
     assert not errors, errors

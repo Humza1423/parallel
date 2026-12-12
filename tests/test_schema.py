@@ -42,6 +42,8 @@ class FrameTests(unittest.TestCase):
         for text in (
             "Tuesday at noon",
             "Coffee, 午后的阳光, okay?",
+            "I'll bring the book we talked about.",
+            "Thanks for the book you mentioned.",
             "A broken character �",
             "See you at 8pm",
             "Around three?",
