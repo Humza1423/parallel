@@ -403,6 +403,7 @@ function download(value, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 function fill(values) {
+  $("calibration-note").textContent = "";
   $("fields").replaceChildren();
   for (const [field, text] of Object.entries(labels)) {
     const label = node("label", text);
@@ -419,6 +420,10 @@ function fill(values) {
   $("editor").elements.turns.value = values.turns;
 }
 $("reset").onclick = () => fill(people[config.name].config);
+$("setup").addEventListener("close", () => {
+  $("fields").replaceChildren();
+  $("calibration-note").textContent = "";
+});
 $("edit").onclick = () => {
   fill(config);
   $("setup").showModal();
@@ -448,9 +453,20 @@ $("editor").onsubmit = (e) => {
 };
 (async () => {
   try {
-    ({ defaults, ready, forks, people } = await (
-      await fetch("/config")
-    ).json());
+    const settings = await (await fetch("/config")).json();
+    ({ defaults, ready, forks, people } = settings);
+    if (settings.calibration) {
+      const open = $("calibrate");
+      open.hidden = false;
+      open.onclick = async () => {
+        try {
+          const { start } = await import("/calibrate.mjs");
+          if ($("setup").open) start($("editor"));
+        } catch {
+          $("calibration-note").textContent = "Couldn’t open calibration. Reload and try again.";
+        }
+      };
+    }
     config = defaults;
     buildChooser();
     draw();

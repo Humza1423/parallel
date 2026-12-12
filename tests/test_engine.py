@@ -169,6 +169,8 @@ class EngineTests(unittest.TestCase):
 
     def test_bounds_and_redaction(self):
         for fields in (
+            {"transcript": "Me: Fictional sample"},
+            {"calibration": {"count": 3}},
             {"turns": 13},
             {"styles": ["one"]},
             {"user": " "},

@@ -876,3 +876,201 @@ textarea {
     animation: none !important;
   }
 }
+
+/* Style calibration stays outside the setup form. */
+#fields textarea.adjusted {
+  field-sizing: content;
+}
+#calibrate {
+  width: 100%;
+  color: var(--accent);
+  border-block: 1px solid var(--line);
+  gap: 9px;
+  padding: 14px 0;
+  justify-content: start;
+}
+#calibrate span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+#calibrate svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+#calibration-note:not(:empty),
+#writing-error:not(:empty) {
+  color: var(--accent);
+  font-size: 15px;
+  margin-top: 16px;
+}
+#writing {
+  width: min(640px, 94vw);
+  overscroll-behavior: contain;
+}
+#writing:has(#writing-review:not([hidden])) {
+  width: min(790px, 94vw);
+}
+#writing-title:focus {
+  outline: none;
+}
+#writing .allow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--ink);
+  cursor: pointer;
+}
+#writing input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+#writing-input {
+  border-top: 1px solid var(--line);
+}
+#example,
+#line-evidence summary {
+  color: var(--accent);
+  font-size: 15px;
+}
+#sample {
+  line-height: 1.5;
+}
+#sample::placeholder {
+  color: #969890;
+}
+#format,
+#source-counts p {
+  font-size: 14px;
+}
+#tendencies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--line);
+}
+#tendencies section {
+  padding: 20px 22px 18px 0;
+  min-width: 0;
+}
+#tendencies section + section {
+  border-left: 1px solid var(--line);
+  padding: 20px 0 18px 22px;
+}
+#tendencies h3 {
+  font-size: 28px;
+}
+#tendencies .mono {
+  white-space: nowrap;
+}
+.measures,
+.patterns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+}
+.measures {
+  margin: 15px 0 13px;
+}
+.measures strong {
+  font-size: 26px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.measures span {
+  grid-row: 2;
+  color: #bfbfb6;
+  font-size: 14px;
+}
+#tendencies select {
+  font-size: 15px;
+  margin-top: 0;
+}
+#tendencies p {
+  min-height: 3em;
+  font-size: 15px;
+  margin: 10px 0 6px;
+}
+#tendencies .allow {
+  margin: 8px 0 0;
+}
+#line-evidence {
+  padding-bottom: 15px;
+}
+#line-evidence summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+#source-counts {
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+#source-counts table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#source-counts th {
+  position: sticky;
+  top: 0;
+  background: #1b1c19;
+  font-weight: 500;
+}
+#source-counts td,
+#source-counts th {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 710px) {
+  #tendencies {
+    grid-template-columns: 1fr;
+  }
+  #tendencies section,
+  #tendencies section + section {
+    border-left: 0;
+    padding: 14px 0;
+  }
+  #tendencies section + section {
+    border-top: 1px solid var(--line);
+  }
+  .measures {
+    margin: 6px 0 10px;
+  }
+  .measures strong {
+    font-size: 23px;
+  }
+  #tendencies p {
+    min-height: 0;
+    font-size: 14px;
+  }
+  #writing {
+    max-height: 94dvh;
+    padding: 18px;
+  }
+  #writing .dialoghead {
+    gap: 10px;
+  }
+  #writing .primary {
+    font-size: 14px;
+    padding: 11px 15px;
+  }
+}
+
+@media (max-width: 375px) {
+  #tendencies select {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  #writing .primary {
+    padding-inline: 12px;
+  }
+}

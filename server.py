@@ -12,6 +12,7 @@ from engine import DEFAULTS, PEOPLE, preset, resolve_fork, run, validate
 from local_model import LocalModel
 
 ASSETS = {"/": "text/html", "/app.js": "text/javascript", "/style.css": "text/css"}
+ASSETS["/calibrate.mjs"] = "text/javascript"
 
 
 ASSETS.update({f"/portraits/{name.lower()}.jpg": "image/jpeg" for name in PEOPLE})
@@ -63,6 +64,7 @@ class App(BaseHTTPRequestHandler):
                     },
                     "ready": self.server.model is not None,
                     "forks": True,
+                    "calibration": True,
                 }
             )
         if self.path not in ASSETS:

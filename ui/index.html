@@ -90,6 +90,14 @@
           <button type="button" data-close>Close</button>
         </div>
         <p>Use fictional details. Applying changes clears the current run.</p>
+        <button type="button" id="calibrate" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 8v4m4-8v12M10 1v18m4-13v8m4-5v2" />
+          </svg>
+          Calibrate writing style
+          <span>Optional ↗</span>
+        </button>
+        <div id="calibration-note" role="status"></div>
         <div id="fields"></div>
         <label
           >Maximum turns per branch<select name="turns">
@@ -105,6 +113,65 @@
           ><button class="primary">Apply setup</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="writing" aria-labelledby="writing-title" translate="no">
+      <div class="dialoghead">
+        <h2 id="writing-title" tabindex="-1">Writing style</h2>
+        <button type="button" id="discard">Close</button>
+      </div>
+      <section id="writing-source">
+        <p>
+          Count words and questions in this tab. Only style phrases you approve
+          can reach a fictional run or its export.
+        </p>
+        <label class="allow">
+          <input id="permission" type="checkbox" autocomplete="off" />
+          I have permission from both people, or the text is fictional.
+        </label>
+        <div id="writing-input" hidden>
+          <div class="dialoghead">
+            <label for="sample">Two speakers</label>
+            <button id="example" type="button">Try fictional text</button>
+          </div>
+          <textarea
+            id="sample"
+            rows="6"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-describedby="format"
+            disabled
+            placeholder="Me: Morning walk?&#10;Partner: Yes, please.&#10;Me: Usual route?&#10;Partner: Let’s take the long way."
+          ></textarea>
+          <p id="format">
+            Use Me: for your texts and Partner: for theirs. Follow each label
+            with a space. Use two or more messages each. Indent continuations
+            with two spaces. Remove identifying details first.
+          </p>
+          <div class="dialoghead">
+            <span class="mono" id="size"></span>
+            <button type="button" id="measure" class="primary">
+              Review &amp; clear text
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="writing-review" hidden>
+        <p id="uncertainty"></p>
+        <div id="tendencies"></div>
+        <details id="line-evidence">
+          <summary>See source lines</summary>
+          <div id="source-counts"></div>
+        </details>
+        <div class="dialoghead">
+          <button id="restart-writing" type="button">Start over</button>
+          <button id="apply-writing" class="primary" type="button">
+            Use selected styles
+          </button>
+        </div>
+      </section>
+      <div role="alert" id="writing-error"></div>
     </dialog>
     <dialog id="review" aria-labelledby="reviewtitle">
       <div class="dialoghead">
