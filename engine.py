@@ -1,9 +1,12 @@
 """State machine for fictional, ephemeral texting experiments."""
 
+import hmac
 import json
 import re
+import secrets
 import time
 import uuid
+from dataclasses import dataclass
 
 DEFAULTS = dict(
     scenario="Jules and Sam had coffee last weekend. They want to make plans for a second date.",
@@ -143,16 +146,79 @@ def parse(raw, history, judge):
     return {k: obj[k] for k in DIMENSIONS}
 
 
+_KEY = secrets.token_bytes(32)
+
+
+def receipt(parent, branch, cfg, messages):
+    """Authenticate a complete original branch without storing its transcript."""
+    source = json.dumps(
+        [parent, branch, cfg, messages], sort_keys=True, separators=(",", ":")
+    )
+    return hmac.digest(_KEY, source.encode(), "sha256").hex()
+
+
+@dataclass(frozen=True)
+class Fork:
+    parent: str
+    branch: int
+    prefix: tuple
+
+
+def resolve_fork(obj):
+    required = {
+        "parent",
+        "branch",
+        "config",
+        "messages",
+        "receipt",
+        "turn",
+        "scenario",
+        "style",
+    }
+    if not isinstance(obj, dict) or set(obj) != required:
+        raise ValueError
+    idx, pos, messages, parent = (
+        obj["branch"],
+        obj["turn"],
+        obj["messages"],
+        obj["parent"],
+    )
+    if (
+        type(idx) is not int
+        or idx not in range(3)
+        or type(pos) is not int
+        or not isinstance(parent, str)
+        or not re.fullmatch("[0-9a-f]{32}", parent)
+        or not isinstance(messages, list)
+        or not 0 <= pos < len(messages) <= 12
+        or not isinstance(obj["receipt"], str)
+        or not re.fullmatch("[0-9a-f]{64}", obj["receipt"])
+    ):
+        raise ValueError
+    cfg = validate(obj["config"])
+    if not hmac.compare_digest(obj["receipt"], receipt(parent, idx, cfg, messages)):
+        raise ValueError
+    # No user-supplied speaker, history, turn cap or profile can override the signed result.
+    cfg["scenario"] = short(obj["scenario"], 240)
+    cfg["styles"][idx] = short(obj["style"], 150)
+    return cfg, Fork(parent, idx, tuple(dict(m) for m in messages[:pos]))
+
+
 class Cancelled(Exception):
     pass
 
 
-def run(config, model, send, cancelled):
+def run(config, model, send, cancelled, fork=None):
     cfg = validate(config)
     run_id = uuid.uuid4().hex
     start = time.monotonic()
     histories = [[dict(id=0, speaker="Sam", text=cfg["opening"])] for _ in range(3)]
-    active = set(range(3))
+    targets = {fork.branch} if fork else set(range(3))
+    if fork:
+        histories[fork.branch].extend(fork.prefix)
+    active = targets.copy()
+    remaining = cfg["turns"] - (len(fork.prefix) if fork else 0)
+    max_calls = len(targets) * 2 * (remaining + 1)
     done = set()
     reviewed = set()
     metrics = dict(inputs=0, outputs=0, calls=0, errors=0, first_ms=None)
@@ -180,6 +246,8 @@ def run(config, model, send, cancelled):
                 break
             check()
             requests = [prompt(cfg, i, histories[i], judge) for i in pending]
+            if metrics["calls"] + len(requests) > max_calls:
+                raise RuntimeError("Generation budget exceeded")
             metrics["calls"] += len(requests)
             invalid = set(pending)
             for idx, raw, inputs, outputs in model.stream(requests, judge, check):
@@ -214,6 +282,11 @@ def run(config, model, send, cancelled):
                         emit(
                             "complete",
                             branch=i,
+                            **(
+                                {}
+                                if fork
+                                else {"receipt": receipt(run_id, i, cfg, h[1:])}
+                            ),
                             reason="closed" if value["end"] else "limit",
                         )
             pending = sorted(invalid)
@@ -225,13 +298,20 @@ def run(config, model, send, cancelled):
                 reason="Invalid comparison" if judge else "Invalid reply",
             )
 
-    emit("start", config=cfg)
+    emit(
+        "start",
+        config=cfg,
+        max_calls=max_calls,
+        fork={"parent": fork.parent, "branch": fork.branch, "turn": len(fork.prefix)}
+        if fork
+        else None,
+    )
     try:
         while active:
             batch(active)
         if done:
             batch(done, True)
-        state = "completed" if len(reviewed) == 3 else "partial" if done else "failed"
+        state = "completed" if reviewed == targets else "partial" if done else "failed"
     except Cancelled:
         state = "cancelled"
     except TimeoutError:

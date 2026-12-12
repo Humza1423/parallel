@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Lock
 
-from engine import DEFAULTS, run, validate
+from engine import DEFAULTS, resolve_fork, run, validate
 from local_model import LocalModel
 
 ASSETS = {"/": "text/html", "/app.js": "text/javascript", "/style.css": "text/css"}
@@ -46,7 +46,11 @@ class App(BaseHTTPRequestHandler):
             return self.reply("Local access only", 403)
         if self.path == "/config":
             return self.reply(
-                {"defaults": DEFAULTS, "ready": self.server.model is not None}
+                {
+                    "defaults": DEFAULTS,
+                    "ready": self.server.model is not None,
+                    "forks": True,
+                }
             )
         if self.path not in ASSETS:
             return self.reply("Missing", 404)
@@ -63,7 +67,7 @@ class App(BaseHTTPRequestHandler):
         self.connection.settimeout(6)
         try:
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 < length <= 12000:
+            if not 0 < length <= (32000 if self.path == "/fork" else 12000):
                 raise ValueError
             obj = json.loads(self.rfile.read(length))
             if not isinstance(obj, dict):
@@ -73,10 +77,18 @@ class App(BaseHTTPRequestHandler):
                     self.server.stop.set()
                     return self.reply("Stopping")
                 return self.reply("No active run", 404)
-            if self.path != "/run":
+            if self.path == "/fork":
+                cfg, fork = resolve_fork(obj)
+            elif self.path == "/run":
+                cfg, fork = validate(obj), None
+            else:
                 return self.reply("Missing", 404)
-            cfg = validate(obj)
         except (TimeoutError, ValueError, RecursionError):
+            if self.path == "/fork":
+                return self.reply(
+                    "Check the fork fields. If the server restarted, generate a fresh original run.",
+                    400,
+                )
             return self.reply(
                 "Check the length of every field and use plain text.", 400
             )
@@ -98,7 +110,7 @@ class App(BaseHTTPRequestHandler):
                 )
 
             self.server.worker.submit(
-                run, cfg, self.server.model, emit, cancelled
+                run, cfg, self.server.model, emit, cancelled, fork
             ).result()
         except (OSError, RuntimeError):
             stop.set()
