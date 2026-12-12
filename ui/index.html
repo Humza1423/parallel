@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Parallel · Conversation studio</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg aria-hidden="true" viewBox="0 0 42 36">
+          <path d="M0 35 11 1h8L8 35Z" fill="#df4727" />
+          <path d="M11 35 22 1h8L19 35Z" fill="#22756a" />
+          <path d="M22 35 33 1h8L30 35Z" fill="#3854bd" /></svg
+        >Parallel
+      </div>
+      <div id="backend" class="mono">Checking local model…</div>
+      <div class="actions">
+        <button id="edit" disabled>
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <path d="M1 5h4m4 0h10M1 15h10m4 0h4" />
+            <circle cx="7" cy="5" r="2" />
+            <circle cx="13" cy="15" r="2" /></svg
+          >Edit setup
+        </button>
+        <button id="launch" class="primary" disabled>Run simulation</button>
+      </div>
+    </header>
+    <main>
+      <div id="notice" role="alert" hidden></div>
+      <section class="source">
+        <div class="mono">Sam &nbsp;/&nbsp; Shared opening</div>
+        <h1 id="quote"></h1>
+        <p id="scenario"></p>
+      </section>
+      <svg
+        id="paths"
+        viewBox="0 0 1200 60"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d="M600 0 C600 42 200 12 200 60" stroke="#d44520" />
+        <path d="M600 0 V60" stroke="#197269" />
+        <path d="M600 0 C600 42 1000 12 1000 60" stroke="#3657bb" />
+        <circle cx="600" cy="5" r="5" />
+      </svg>
+      <div id="tabs" aria-label="View conversation"></div>
+      <section id="branches" aria-label="Three conversations"></section>
+      <div id="track" hidden>
+        <div id="status" class="mono" role="status"></div>
+        <div class="transport">
+          <label for="scrub" class="mono" id="at">Turn 0</label>
+          <input
+            id="scrub"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+            aria-label="Transcript turn"
+          />
+          <button id="latest">Latest</button>
+        </div>
+        <button id="compare" class="primary" disabled>Compare ↗</button>
+      </div>
+      <div id="intro">
+        What if you could A/B test your personality?
+        <span
+          >Watch three versions of Jules reply to the same fictional Sam.</span
+        >
+      </div>
+      <footer>
+        <span id="meta"
+          >Fictional simulation · No messages sent · No history saved</span
+        >
+        <span>Rayan Ali &nbsp;+&nbsp; Hamzah Ali</span>
+      </footer>
+    </main>
+    <dialog id="setup" aria-labelledby="edittitle">
+      <form id="editor">
+        <div class="dialoghead">
+          <h2 id="edittitle">Edit setup</h2>
+          <button type="button" data-close>Close</button>
+        </div>
+        <p>
+          Use fictional details only. Changes start a new comparison and clear
+          this one. Profiles stay fixed for the whole run.
+        </p>
+        <div id="fields"></div>
+        <label
+          >Maximum turns per branch<select name="turns">
+            <option>4</option>
+            <option>6</option>
+            <option>8</option>
+            <option>10</option>
+            <option>12</option>
+          </select></label
+        >
+        <div class="dialoghead">
+          <button id="reset" type="button">Restore defaults</button
+          ><button class="primary">Apply setup</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="review" aria-labelledby="reviewtitle">
+      <div class="dialoghead">
+        <h2 id="reviewtitle">Compare the replies</h2>
+        <button data-close>Close</button>
+      </div>
+      <p>
+        Model readings of fictional texts may be wrong. Select a note to inspect
+        its cited message. No real outcomes are predicted.
+      </p>
+      <div id="matrix"></div>
+      <div id="stats"></div>
+      <button id="download">Export this run as JSON ↓</button>
+    </dialog>
+  </body>
+</html>
