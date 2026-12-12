@@ -53,15 +53,42 @@ def validate(obj):
     )
 
 
+def anchors(history):
+    """Choose inspectable turns, not psychological scores. A cue may be absent."""
+    replies = history[1:]
+    cue = next(
+        (
+            m
+            for m in replies
+            if re.search(
+                r"(?i)\b(?:no|stop|rather|can't|prefer|don't|only|quiet|instead|low-key)\b",
+                m["text"],
+            )
+        ),
+        replies[len(replies) // 2],
+    )
+    return {
+        "Clarity": replies[0],
+        "Reciprocity": replies[min(2, len(replies) - 1)],
+        "Boundaries": cue,
+        "Tension": replies[-1],
+        "Tone": replies[::2][-1],
+    }
+
+
 def prompt(cfg, branch, history, judge):
     data = {"scenario": cfg["scenario"], "history": history}
     if judge:
+        data["focus"] = anchors(history)
         instruction = (
             "Review this fictional text exchange. Describe observable language only, never real intentions, "
-            "predictions, attraction, probabilities or diagnoses. Focus on Jules. "
-            "For each dimension, cite one existing integer message id and a concrete observation under 12 words. "
-            "Tone describes consistency of language. Use exact keys. Return only JSON matching "
-            + json.dumps({k: [1, "observation"] for k in DIMENSIONS})
+            "predictions, attraction, probabilities or diagnoses. For each item in focus, comment ONLY "
+            "on that single specific message in its prior context, under 12 words. If there is no explicit "
+            "boundary or tension, say so. Tone describes language. Copy each assigned integer id exactly. "
+            "Return only JSON matching "
+            + json.dumps(
+                {k: [msg["id"], "observation"] for k, msg in data["focus"].items()}
+            )
         )
     else:
         is_user = len(history) % 2 == 1
@@ -71,7 +98,7 @@ def prompt(cfg, branch, history, judge):
             data.update(style=cfg["styles"][branch])
         instruction = (
             f"Write the next fictional text from {who}. Follow only this speaker's profile and style. "
-            "React to the latest text, keep facts consistent, and move the conversation forward. "
+            "Answer the latest text. Honor suggested dates and locations when possible. Avoid repeating earlier lines. "
             "No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
             "You may disagree or decline. Respect boundaries. Write one short text under 20 words. "
             'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
@@ -101,7 +128,7 @@ def parse(raw, history, judge):
         if not isinstance(pair, list) or len(pair) != 2:
             raise ValueError
         mid, note = pair
-        if type(mid) is not int or mid not in {m["id"] for m in history}:
+        if type(mid) is not int or mid != anchors(history)[key]["id"]:
             raise ValueError
         note = short(note, 180)
         if re.search(
@@ -110,7 +137,7 @@ def parse(raw, history, judge):
         ):
             raise ValueError
         obj[key] = [mid, note]
-    return obj
+    return {k: obj[k] for k in DIMENSIONS}
 
 
 class Cancelled(Exception):

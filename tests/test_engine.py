@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from engine import DEFAULTS, DIMENSIONS, parse, run, scrub, validate
+from engine import DEFAULTS, DIMENSIONS, anchors, parse, run, scrub, validate
 
 
 class Probe:
@@ -17,7 +17,7 @@ class Probe:
             check()
             reply = {"text": f"branch-{i}", "end": False}
             if judge:
-                reply = {k: [1, "Note"] for k in DIMENSIONS}
+                reply = {k: [msg["id"], "Note"] for k, msg in item["focus"].items()}
             if self.bad and item.get("style") == DEFAULTS["styles"][1]:
                 reply = {}
             yield i, json.dumps(reply), 10, 2
@@ -38,7 +38,7 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(len(items), 3)
             for branch, item in enumerate(items):
                 if turn == 8:
-                    self.assertEqual(set(item), {"scenario", "history"})
+                    self.assertEqual(set(item), {"scenario", "history", "focus"})
                 elif turn % 2:
                     self.assertNotIn("style", item)
                     self.assertEqual(item["profile"], DEFAULTS["partner"])
@@ -66,11 +66,26 @@ class EngineTests(unittest.TestCase):
         with patch("engine.time.monotonic", side_effect=[0, 0, 181, 181]):
             self.assertEqual(self.execute()[-1]["state"], "timeout")
 
+    def test_focus_anchors(self):
+        history = [
+            {"id": n, "text": "I prefer coffee" if n == 4 else "Okay"} for n in range(9)
+        ]
+        self.assertEqual([m["id"] for m in anchors(history).values()], [1, 3, 4, 8, 7])
+        with self.assertRaises(ValueError):
+            parse(
+                json.dumps({k: [1, "Repeated first reply"] for k in DIMENSIONS}),
+                history,
+                True,
+            )
+        self.assertEqual({m["id"] for m in anchors(history[:2]).values()}, {1})
+
     def test_invalid_evidence(self):
         for mid, note in ((True, "ok"), (3, "ok"), (1, "80% chance")):
             with self.assertRaises(ValueError):
                 parse(
-                    json.dumps({k: [mid, note] for k in DIMENSIONS}), [{"id": 1}], True
+                    json.dumps({k: [mid, note] for k in DIMENSIONS}),
+                    [{}, {"id": 1, "text": "ok"}],
+                    True,
                 )
         with self.assertRaises(ValueError):
             parse('{"text":"x","end": 0}', [], False)

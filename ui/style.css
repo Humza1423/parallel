@@ -583,3 +583,41 @@ select {
     transition: none !important;
   }
 }
+#matrix small {
+  display: block;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-top: 4px;
+  font-size: 13px;
+}
+#matrix button {
+  min-height: 110px;
+}
+.progress {
+  font-size: 11.5px;
+}
+.msg span {
+  font-size: 12px;
+}
+@media (min-width: 751px) {
+  .chat {
+    height: clamp(240px, calc(100vh - 620px), 510px);
+  }
+  footer {
+    margin-top: 14px;
+    padding: 10px 0;
+  }
+  #track {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 750px) {
+  #matrix button {
+    min-height: 0;
+  }
+  .chat {
+    height: clamp(211px, calc(100dvh - 585px), 390px);
+  }
+}

@@ -261,6 +261,7 @@ $("compare").onclick = () => {
       button.append(
         node("span", key + " ↗ " + (mid ? "Turn " + mid : "Opening"), "mono"),
         document.createTextNode(note),
+        node("small", "“" + b.messages[mid - 1].text + "”"),
       );
       button.onclick = () => {
         $("review").close();
@@ -268,7 +269,7 @@ $("compare").onclick = () => {
         seek(mid);
         const el = mid ? $("b" + i + "m" + mid) : $("quote");
         el.classList.add("cited");
-        el.scrollIntoView({ block: "center" });
+        el.scrollIntoView({ block: "nearest" });
         el.tabIndex = -1;
         el.focus({ preventScroll: true });
       };
@@ -326,7 +327,14 @@ $("editor").onsubmit = (e) => {
   e.preventDefault();
   const fields = Object.fromEntries(new FormData(e.target));
   const { s0, s1, s2, turns, ...rest } = fields;
-  if (Object.values(fields).some((v) => !v.trim())) return;
+  for (const area of e.target.querySelectorAll("textarea")) {
+    if (!area.value.trim()) {
+      area.setCustomValidity("Add a fictional detail or restore defaults.");
+      area.oninput = () => area.setCustomValidity("");
+      area.reportValidity();
+      return;
+    }
+  }
   config = { ...rest, turns: +turns, styles: [s0, s1, s2] };
   data = null;
   selected = 0;
