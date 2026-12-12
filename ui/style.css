@@ -540,6 +540,11 @@ textarea {
 #matrix > div {
   padding: 20px;
 }
+#matrix .observed {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
 #matrix button {
   display: block;
   text-align: left;

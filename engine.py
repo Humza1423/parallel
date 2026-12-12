@@ -41,7 +41,7 @@ def preset(name):
         styles=[
             "Answer warmly, then ask one small question about what they want.",
             "Reserved. Reply in two to five words total. No questions or explanations.",
-            "Be direct. Say what you want and suggest a concrete next step. Respect boundaries.",
+            "Be direct. State your preference clearly. Stay on their topic. Leave scheduling alone. Respect boundaries.",
         ],
         turns=8,
     )
@@ -179,7 +179,7 @@ def prompt(cfg, branch, history, judge, retry=False):
             "Respect a no. Do not pressure anyone. If a plan is agreed, acknowledge it and wrap up. "
         )
         if retry:
-            instruction += "Start fresh. Acknowledge their words in one short phrase. No times, dates or names. "
+            instruction += "Start fresh. Answer only the last question in five words. Omit all scheduling details. "
         instruction += (
             'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
             "someone asks to end contact or both have said goodbye."

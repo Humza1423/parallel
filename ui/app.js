@@ -200,6 +200,16 @@ function showMessage(i, message) {
     body.scrollTop = body.scrollHeight;
   }
 }
+function observations(messages) {
+  let replies = 0, words = 0, questions = 0;
+  for (const { speaker, text } of messages) {
+    if (speaker !== "Jules") continue;
+    replies++;
+    words += text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+    questions += text.match(/[?？]+/gu)?.length ?? 0;
+  }
+  return { replies, words, questions };
+}
 function seek(turn) {
   following = turn === +$("scrub").max;
   $("scrub").value = turn;
@@ -234,6 +244,7 @@ function receive(event) {
     if (event.type === "message") {
       if (event.message.id !== branch.messages.length + 1) return;
       branch.messages.push(event.message);
+      branch.observed = observations(branch.messages);
       showMessage(i, event.message);
       el.querySelector("progress").value = event.message.id;
     }
@@ -333,6 +344,17 @@ $("compare").onclick = () => {
   data.branches.forEach((b, i) => {
     const col = node("div", undefined, "c" + i);
     col.append(node("h3", b.title));
+    const { replies, words, questions } = b.observed || {};
+    if (replies) {
+      const mean = Number((words / replies).toFixed(1));
+      const count = node(
+        "p",
+        `Jules · ${mean} ${mean === 1 ? "word" : "words"}/reply · ${questions} ${questions === 1 ? "question" : "questions"}`,
+        "observed",
+      );
+      count.title = `${words} words in ${replies} replies. Each group of question marks counts once.`;
+      col.append(count);
+    }
     if (!b.notes) col.append(node("p", b.error || "No comparison available."));
     for (const [key, [mid, note]] of Object.entries(b.notes || {})) {
       const button = node("button");

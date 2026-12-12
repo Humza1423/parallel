@@ -24,7 +24,11 @@ class LocalModel:
         self.calendar = {
             tid: piece.lstrip("Ġ").casefold()
             for piece, tid in vocab.items()
-            if WHEN.fullmatch(piece.lstrip("Ġ")) and piece.lstrip("Ġ").isalpha()
+            if (
+                WHEN.fullmatch(piece.lstrip("Ġ"))
+                or piece.lstrip("Ġ").casefold() in {"weekend", "week", "month"}
+            )
+            and piece.lstrip("Ġ").isalpha()
         }
         if any(len(self.encode(s)) != 1 for s in ("false", "true")):
             raise ValueError("Unsupported tokenizer")
@@ -35,7 +39,7 @@ class LocalModel:
     def excluded(self, pair):
         data = json.loads(pair[1]["content"])
         seed = (data["scenario"] + " " + data["history"][0]["text"]).casefold()
-        allowed = set(WHEN.findall(seed))
+        allowed = set(WHEN.findall(seed)) | set(seed.split())
         return self.digits + [
             i for i, word in self.calendar.items() if word not in allowed
         ]

@@ -13,15 +13,43 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome")
     p = b.new_page(viewport={"width": 1440, "height": 900})
     p.set_default_timeout(20000)
-    p.on("pageerror", lambda e: print(e, flush=True))
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
     p.goto(os.environ.get("PARALLEL_URL", "http://127.0.0.1:7385"))
     get = p.locator
+
+    def shot(name):
+        p.wait_for_timeout(440)
+        assert p.evaluate("document.body.scrollWidth<=innerWidth")
+        p.screenshot(path=out / (name + ".png"))
+
+    def mobile(enabled):
+        p.set_viewport_size(
+            {"width": 390, "height": 844} if enabled else {"width": 1440, "height": 900}
+        )
+        p.evaluate("scrollTo(0,0)")
+
     expect(get("#launch")).to_be_enabled(timeout=20000)
     get("#people button").first.focus()
     p.keyboard.press("ArrowLeft")
     expect(get("#name")).to_have_text("Nina")
     p.keyboard.press("ArrowRight")
     expect(get("#name")).to_have_text("Maya")
+    get("#edit").click()
+    marker = "Fictional Maya draft. This stays with Maya."
+    get("[name=partner]").fill(marker)
+    get("#editor .primary").click()
+    get("#people button").nth(1).click()
+    get("#edit").click()
+    expect(get("[name=partner]")).not_to_have_value(marker)
+    get("#setup [data-close]").click()
+    get("#people button").first.click()
+    get("#edit").click()
+    expect(get("[name=partner]")).to_have_value(marker)
+    get("#reset").click()
+    expect(get("[name=partner]")).not_to_have_value(marker)
+    get("#editor .primary").click()
+    print("Profile drafts and reset passed.", flush=True)
     failures = []
     for idx, name in enumerate(["Maya", "Tess", "Nina"]):
         get("#people button").nth(idx).click()
@@ -30,8 +58,10 @@ with sync_playwright() as pw:
             get("#portrait").get_attribute("src")
             == "/portraits/" + name.lower() + ".jpg"
         )
-        p.wait_for_timeout(650)
-        p.screenshot(path=out / (name.lower() + ".png"))
+        shot(name.lower())
+        mobile(True)
+        shot(name.lower() + "-mobile")
+        mobile(False)
         get("#edit").click()
         get("[name=turns]").select_option("4")
         get("#editor .primary").click()
@@ -42,9 +72,17 @@ with sync_playwright() as pw:
             failures.append(name)
             get("#back").click()
             continue
-        p.wait_for_timeout(300)
-        p.screenshot(path=out / (name.lower() + "-run.png"))
+        shot(name.lower() + "-run")
+        mobile(True)
+        get("#tabs button").nth(1).click()
+        shot(name.lower() + "-run-mobile")
+        get("#tabs button").first.click()
+        mobile(False)
         get("#compare").click()
+        shot(name.lower() + "-notes")
+        mobile(True)
+        shot(name.lower() + "-notes-mobile")
+        mobile(False)
         with p.expect_download() as downloaded:
             get("#download").click()
         run = json.loads(downloaded.value.path().read_text())
@@ -53,6 +91,18 @@ with sync_playwright() as pw:
         notes = 0
         for branch in run["branches"]:
             messages = branch["messages"]
+            replies = [m["text"] for m in messages if m["speaker"] == "Jules"]
+            if replies:
+                counts = branch["observed"]
+                assert counts["replies"] == len(replies)
+                assert counts["questions"] <= sum(
+                    t.count("?") + t.count("？") for t in replies
+                )
+                if branch["title"] == "Reserved":
+                    assert counts["questions"] == 0 and all(
+                        len(t.split()) <= 8 for t in replies
+                    )
+                print(branch["title"], counts, replies, flush=True)
             assert all(
                 message["speaker"] == ("Jules" if i % 2 == 0 else name)
                 for i, message in enumerate(messages)
@@ -71,7 +121,13 @@ with sync_playwright() as pw:
         )
         if notes != 15 or run["finish"]["state"] != "completed":
             failures.append(name)
-        get("#review [data-close]").click()
+        if notes:
+            get("#matrix button").first.click()
+            expect(get(".cited")).to_be_visible()
+            get("#latest").click()
+        else:
+            get("#review [data-close]").click()
         get("#back").click()
     b.close()
+    assert not errors, errors
     assert not failures, failures
