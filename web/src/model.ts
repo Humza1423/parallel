@@ -40,10 +40,33 @@ export type Profile = {
   stats: Record<string, unknown>;
   observations: { text: string; ids: string[] }[];
 };
+export type JobReport = {
+  promote: boolean;
+  reason: string;
+  total?: number;
+  judged?: number;
+  wins?: number | null;
+  ties?: number;
+  required?: number;
+  candidate?: string;
+  baseline?: string;
+  modes?: Partial<
+    Record<
+      "retrieval" | "adapter",
+      {
+        bits_per_token?: number;
+        scored_tokens?: number;
+        scored_situations?: number;
+        truncated_replies?: number;
+      }
+    >
+  >;
+};
 export type Job = {
+  created?: number;
   kind?: string;
   id: string;
-  report?: { promote: boolean; reason: string };
+  report?: JobReport;
   status: Status;
   active: boolean;
   speaker: Speaker;
@@ -52,6 +75,7 @@ export type Job = {
   meta?: {
     steps?: number;
     validation_loss?: number;
+    validation_count?: number;
     base_loss?: number;
     train_count?: number;
     holdout_count?: number;
@@ -64,7 +88,7 @@ export type Review = {
     a: string;
     b: string;
   };
-  report: { reason: string; promote: boolean };
+  report: JobReport;
 };
 export type Conversation = Contact & {
   messages: Line[];

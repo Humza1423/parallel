@@ -529,3 +529,72 @@ nav h4 {
     mask-image: linear-gradient(to bottom, transparent, #000 17px);
   }
 }
+.training-panel .job {
+  margin-top: 20px;
+  padding: 18px 0 0;
+}
+.training-panel .job .actions:empty {
+  display: none;
+}
+.training-panel .job .actions {
+  margin-top: 9px;
+}
+.training-panel .job-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.training-panel .job-header strong::first-letter {
+  text-transform: uppercase;
+}
+.job-progress {
+  margin-top: 9px;
+}
+.job-progress progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 7px 0;
+}
+.sample-note,
+.review-status small + small,
+.adapter-loss small + small {
+  margin-top: 6px;
+}
+.review-status {
+  margin: 12px 0;
+}
+.adapter-loss {
+  margin-top: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.adapter-loss h4 {
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  font-weight: 560;
+}
+.model-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) 1fr 1fr;
+  align-items: end;
+  border-top: 1px solid var(--line);
+  padding-block: 9px;
+  margin-top: 8px;
+  gap: 7px;
+}
+.model-pair > span:first-child {
+  font-size: 14px;
+}
+.model-pair > span:nth-child(n + 2) {
+  font-size: 18px;
+  text-align: right;
+  font-weight: 550;
+}
+.model-pair > span:last-child {
+  color: var(--ink-c);
+}
+.model-pair small {
+  font-size: 12px;
+  font-weight: 450;
+}

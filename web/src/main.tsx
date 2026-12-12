@@ -21,6 +21,7 @@ import {
   runUrl,
   when,
   type Conversation,
+  type Speaker,
   type Index,
 } from "./model";
 import { useRun } from "./streams";
@@ -35,6 +36,7 @@ import {
   Loading,
 } from "./ui";
 import { Importer } from "./importer";
+import { trainingRoute } from "./training";
 import { Profiles } from "./profiles";
 import { Compose, Arena } from "./studio";
 import "./style.css";
@@ -60,6 +62,7 @@ function App() {
     });
   }, []);
   const [panel, setPanel] = useState("");
+  const [trainingSpeaker, setTrainingSpeaker] = useState<Speaker>();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(false);
@@ -73,6 +76,16 @@ function App() {
       setState(data);
       if (first.current) {
         first.current = false;
+        const saved = trainingRoute(
+          location.hash,
+          data.conversations.map((c) => c.id),
+        );
+        if (saved) {
+          setId(saved.id);
+          setTrainingSpeaker(saved.speaker);
+          setPanel("profile");
+          return;
+        }
         const [prefix, target, testId = ""] = location.hash.split("/");
         if (
           prefix === "#backtest" &&
@@ -109,13 +122,15 @@ function App() {
         "",
         location.pathname +
           location.search +
-          (testing
-            ? "#backtest/" + id + (selection ? "/" + selection : "")
-            : run
-              ? "#run/" + run
-              : ""),
+          (panel === "profile" && trainingSpeaker
+            ? "#training/" + id + "/" + trainingSpeaker
+            : testing
+              ? "#backtest/" + id + (selection ? "/" + selection : "")
+              : run
+                ? "#run/" + run
+                : ""),
       );
-  }, [run, !!state, testing, id, selection]);
+  }, [run, !!state, testing, id, selection, trainingSpeaker, panel]);
   useEffect(() => {
     void index();
   }, [index]);
@@ -146,6 +161,7 @@ function App() {
   }, [id, revision]);
   function choose(id: string, run = "", anchor = "") {
     setPanel("");
+    setTrainingSpeaker(undefined);
     setDrawer(false);
     setTesting(false);
     select("");
@@ -190,7 +206,10 @@ function App() {
     ) : (
       <Loading />
     );
-  const close = () => setPanel("");
+  const close = () => {
+    setPanel("");
+    setTrainingSpeaker(undefined);
+  };
   return (
     <div
       className={
@@ -415,6 +434,8 @@ function App() {
       </main>
       {panel === "profile" && chat && (
         <Profiles
+          trainingSpeaker={trainingSpeaker}
+          setTrainingSpeaker={setTrainingSpeaker}
           chat={chat}
           close={close}
           refresh={refresh}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -13,6 +13,7 @@ import {
   asError,
   chatUrl,
   jobUrl,
+  when,
   type Conversation,
   type Speaker,
   type Job,
@@ -22,7 +23,18 @@ import {
 import { Busy, ErrorLine, Modal } from "./ui";
 import { Bubbles } from "./history";
 
+import { AdapterSummary } from "./adapter";
+import {
+  canPromote,
+  isTraining,
+  progressText,
+  readiness,
+  suggestedSpeaker,
+} from "./training";
+
 type ProfileProps = {
+  trainingSpeaker?: Speaker;
+  setTrainingSpeaker: (speaker?: Speaker) => void;
   chat: Conversation;
   close: () => void;
   refresh: () => Promise<void>;
@@ -41,8 +53,27 @@ function metric(value: unknown) {
     });
   return String(value);
 }
-export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
-  const [speaker, selectSpeaker] = useState<Speaker>("self");
+export function Profiles({
+  chat,
+  close,
+  refresh,
+  deleted,
+  trainingSpeaker,
+  setTrainingSpeaker,
+}: ProfileProps) {
+  const [speaker, selectSpeaker] = useState<Speaker>(
+    trainingSpeaker ?? suggestedSpeaker(chat),
+  );
+  const restored = useRef(!!trainingSpeaker);
+  const trainingPanel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!restored.current) return;
+    const id = requestAnimationFrame(() =>
+      trainingPanel.current?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const available = readiness(chat.backtests, speaker);
   const [corrections, setCorrections] = useState({
     self: chat.corrections?.self || "",
     partner: chat.corrections?.partner || "",
@@ -55,9 +86,9 @@ export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
   const [source, setSource] = useState<Line>();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(40);
-  const training =
-    chat.jobs?.filter((j) => j.kind !== "backtest" && j.speaker === speaker) ??
-    [];
+  const training = (chat.jobs ?? [])
+    .filter((j) => isTraining(j) && j.speaker === speaker)
+    .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
   const profile = chat.profiles[speaker];
   const dirty =
     consent !== chat.trainingConsent ||
@@ -138,6 +169,7 @@ export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
             aria-pressed={speaker === s}
             onClick={() => {
               selectSpeaker(s);
+              if (trainingSpeaker) setTrainingSpeaker(s);
               setSource(undefined);
             }}
           >
@@ -275,15 +307,19 @@ export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
           </div>
         </details>
       )}
-      <details className="fold">
+      <details
+        className="fold training-panel"
+        ref={trainingPanel}
+        open={!!trainingSpeaker}
+        onToggle={(e) =>
+          setTrainingSpeaker(e.currentTarget.open ? speaker : undefined)
+        }
+      >
         <summary>
-          Local training <ChevronDown />
+          Local training {training.some((j) => active(j.status)) && <Busy />}
+          <ChevronDown />
         </summary>
-        <p>
-          Train a separate adapter for{" "}
-          {speaker === "self" ? "your voice" : chat.name}. Evaluate it on
-          held-out examples before activating it.
-        </p>
+        <small>{available.message}</small>
         <label className="check">
           <input
             type="checkbox"
@@ -299,7 +335,8 @@ export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
             dirty ||
             !chat.trainingConsent ||
             pending ||
-            chat.jobs?.some((j) => active(j.status))
+            available.blocked ||
+            chat.jobs?.some((j) => isTraining(j) && active(j.status))
           }
           onClick={() =>
             action(async () => {
@@ -319,7 +356,7 @@ export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
             key={job.id}
             initial={job}
             refresh={refresh}
-            canActivate={consent && !dirty}
+            canActivate={consent && !dirty && chat.trainingConsent}
           />
         ))}
       </details>
@@ -401,8 +438,12 @@ function Training({
         !choice && op === "review" ? "GET" : "POST",
         choice ? { id: review?.pair?.id, choice } : undefined,
       );
-      if (op === "review") setReview(result as Review);
-      else {
+      if (op === "review") {
+        const next = result as Review;
+        setReview(next);
+        setJob((j) => ({ ...j, report: next.report }));
+        if (!next.pair) await refresh();
+      } else {
         setReview(undefined);
         await refresh();
       }
@@ -413,65 +454,80 @@ function Training({
     }
   }
   const { progress, meta } = job;
+  const running = active(job.status);
+  const report = review?.report ?? job.report;
+  const label = job.active
+    ? "Active adapter"
+    : running
+      ? meta
+        ? "Evaluating"
+        : "Training"
+      : job.status === "completed"
+        ? report
+          ? "Evaluated"
+          : "Trained"
+        : job.status;
   return (
     <section className="job">
-      <strong>{job.active ? "Active adapter" : job.status}</strong>
-      {progress?.stage && (
-        <small>
-          {progress.stage} {progress.step ?? ""}
-          {progress.total ? "/" + progress.total : ""}
-        </small>
-      )}
-      {active(job.status) && (
-        <>
-          <progress value={progress?.step ?? 0} max={progress?.total || 1} />
+      <div className="job-header">
+        <strong>{label}</strong>
+        {job.created && (
+          <small>
+            {when(job.created)} · {when(job.created, true)}
+          </small>
+        )}
+      </div>
+      {running && (
+        <div className="job-progress" role="status">
+          <small>
+            {progressText(job)}
+            {progress?.loss != null
+              ? " · " +
+                (progress.loss / Math.LN2).toFixed(3) +
+                " bits per token"
+              : ""}
+          </small>
+          <progress
+            value={progress?.total ? progress.step : undefined}
+            max={progress?.total || 1}
+          />
           <button disabled={pending} onClick={() => perform("cancel")}>
-            Stop training
+            {meta ? "Stop evaluation" : "Stop training"}
           </button>
-        </>
+        </div>
       )}
-      {meta && (
-        <dl className="stats">
-          {(
-            [
-              "steps",
-              "base_loss",
-              "validation_loss",
-              "train_count",
-              "holdout_count",
-            ] as const
-          )
-            .filter((k) => meta[k] != null)
-            .map((k) => (
-              <div key={k}>
-                <dt>{statLabel(k)}</dt>
-                <dd>{metric(meta[k])}</dd>
-              </div>
-            ))}
-        </dl>
-      )}
-      {(job.status === "completed" || (!active(job.status) && job.meta)) && (
+      <AdapterSummary meta={meta} report={report} />
+      {!running && !!meta && (
         <div className="actions">
           {job.active ? (
             <button disabled={pending} onClick={() => perform("rollback")}>
               Roll back
             </button>
+          ) : !report ? (
+            <button
+              disabled={pending || !canActivate}
+              onClick={() => perform("evaluate")}
+            >
+              Evaluate
+            </button>
+          ) : (report.judged ?? 0) < (report.total ?? 0) && !review?.pair ? (
+            <button
+              disabled={pending || !canActivate}
+              onClick={() => perform("review")}
+            >
+              Blind review
+              <ArrowRight />
+            </button>
           ) : (
-            <>
-              {!job.report ? (
-                <button
-                  disabled={pending || !canActivate}
-                  onClick={() => perform("evaluate")}
-                >
-                  Evaluate
-                </button>
-              ) : (
-                <button disabled={pending} onClick={() => perform("review")}>
-                  Blind review
-                  <ArrowRight />
-                </button>
-              )}
-            </>
+            canPromote(report) && (
+              <button
+                className="primary"
+                disabled={!canActivate || pending}
+                onClick={() => perform("activate")}
+              >
+                Activate
+              </button>
+            )
           )}
         </div>
       )}
@@ -492,31 +548,29 @@ function Training({
             <button
               key={choice}
               className="quote"
-              disabled={pending}
+              disabled={
+                pending ||
+                !canActivate ||
+                review.pair!.a.trim() === review.pair!.b.trim()
+              }
               onClick={() => perform("review", choice)}
             >
               <span>{choice.toUpperCase()}</span>
               {review.pair![choice]}
             </button>
           ))}
-          <button disabled={pending} onClick={() => perform("review", "tie")}>
+          <button
+            disabled={pending || !canActivate}
+            onClick={() => perform("review", "tie")}
+          >
             Tie
           </button>
         </section>
       )}
-      {review?.report && !review.pair && (
-        <>
-          <p>{review.report.reason}</p>
-          {review.report.promote && (
-            <button
-              className="primary"
-              disabled={!canActivate || pending}
-              onClick={() => perform("activate")}
-            >
-              Activate
-            </button>
-          )}
-        </>
+      {error && review?.pair && (
+        <button disabled={pending} onClick={() => perform("review")}>
+          Refresh review
+        </button>
       )}
       <ErrorLine error={error || job.error || ""} />
     </section>
