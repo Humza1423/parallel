@@ -108,6 +108,17 @@ class EngineTests(unittest.TestCase):
             ]
         )
 
+    def test_retry_has_a_strict_single_line_contract(self):
+        self.assertEqual(
+            parse("SAY: Hello!", [], False, True), {"text": "Hello!", "end": False}
+        )
+        self.assertTrue(parse("END: Goodbye.", [], False, True)["end"])
+        for line in ("no label", "SAY:", "SAY: one\nSAY: two", "SAY: {}"):
+            with self.assertRaises(ValueError):
+                parse(line, [], False, True)
+        with self.assertRaises(ValueError):
+            parse("SAY: No alternate format on the first attempt", [], False)
+
     def test_invalid_evidence(self):
         for mid, note in ((True, "ok"), (3, "ok"), (1, "80% chance")):
             with self.assertRaises(ValueError):

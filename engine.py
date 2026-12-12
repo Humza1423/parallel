@@ -79,7 +79,7 @@ def anchors(history):
     }
 
 
-def prompt(cfg, branch, history, judge):
+def prompt(cfg, branch, history, judge, retry=False):
     data = {"scenario": cfg["scenario"], "history": history}
     if judge:
         data["focus"] = anchors(history)
@@ -103,9 +103,18 @@ def prompt(cfg, branch, history, judge):
             "Answer the latest text. Preserve ALL established plans, day, time and location. After agreeing, discuss small details or say goodbye. "
             "Use your own words. Never copy the previous speaker. No invented personal facts. Use natural English. No pressure, manipulation or harassment. "
             "You may disagree or decline. Respect boundaries. Write one short text under 20 words. "
-            'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
-            "someone asks to end contact or both have said goodbye."
         )
+        if retry:
+            instruction += (
+                "Use a different phrasing. Return one line starting with SAY: followed by your text. "
+                "Use END: instead if someone asks to end contact or both have said goodbye. "
+                "No JSON or speaker label in your response."
+            )
+        else:
+            instruction += (
+                'Return exactly one JSON object {"text":"your text","end":false}. Set end true only if '
+                "someone asks to end contact or both have said goodbye."
+            )
     return [
         {
             "role": "system",
@@ -116,8 +125,16 @@ def prompt(cfg, branch, history, judge):
     ]
 
 
-def parse(raw, history, judge):
-    obj = json.loads(raw.strip().removeprefix("```json").removesuffix("```").strip())
+def parse(raw, history, judge, retry=False):
+    if retry and not judge:
+        match = re.fullmatch(r"(SAY|END):[ \t]+([^\n\r{}]+)", raw.strip())
+        if not match:
+            raise ValueError("Expected one tagged line")
+        obj = {"text": match[2], "end": match[1] == "END"}
+    else:
+        obj = json.loads(
+            raw.strip().removeprefix("```json").removesuffix("```").strip()
+        )
     if not isinstance(obj, dict):
         raise ValueError
     if not judge:
@@ -248,12 +265,12 @@ def run(config, model, send, cancelled, fork=None):
 
     def batch(indices, judge=False):
         pending = sorted(indices)
-        for _attempt in range(2):
+        for retry in (False, True):
             if not pending:
                 break
             check()
-            requests = [prompt(cfg, i, histories[i], judge) for i in pending]
-            if _attempt:
+            requests = [prompt(cfg, i, histories[i], judge, retry) for i in pending]
+            if retry and judge:
                 # Reject malformed text, then ask for a fresh object without replaying it.
                 for pair in requests:
                     pair[0]["content"] += (
@@ -271,7 +288,7 @@ def run(config, model, send, cancelled, fork=None):
                 metrics["outputs"] += outputs
                 h = histories[i]
                 try:
-                    value = parse(raw, h, judge)
+                    value = parse(raw, h, judge, retry)
                 except (ValueError, TypeError):
                     metrics["errors"] += 1
                     continue
