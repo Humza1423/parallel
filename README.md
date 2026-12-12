@@ -27,6 +27,14 @@ Open [localhost](http://127.0.0.1:7385) and choose **Try three replies**. No API
 
 [Mobile capture](docs/mobile.png) · [Evidence view](docs/hero-notes.png) · [Engineering notes](docs/case-study.md)
 
+## Optional writing style
+
+Open **Edit setup → Calibrate writing style**. Confirm that both people gave permission or that the text is fictional. For a built-in example, choose **Try fictional text**. Use `Me: ` for your messages and `Partner: ` for the other side. Include at least two messages each. Indent continuation lines by two spaces. Remove names and contact details first.
+
+**Review & clear text** discards the input and displays word counts, questions and line numbers for each side. Edit the suggested length and question pattern. Check either or both changes. **Use selected styles** can replace Warm for Jules or append a writing style to the shared partner profile. Inspect the editable fields and choose **Apply setup** before running. The scenario, names, Reserved and Direct stay unchanged.
+
+[How calibration works and what stays in the tab](docs/calibration.md) · [Desktop](docs/calibration.png) · [Phone](docs/calibration-mobile.png)
+
 ## Fork one conversation
 
 After the run finishes, move the slider to a turn and choose **Fork** in any completed column. You can also click an earlier text. Select the last shared turn, then edit the fictional scenario or Jules's communication style. Press **Run fork**. The original stays intact. The two sides show exact wording by speaker and turn. The highlight marks text differences, without judging which reply is better.
@@ -55,7 +63,9 @@ The sampler masks decimal tokens, common unsupported day names and a small set o
 
 ## Scope and privacy
 
-Fictional input only. These simulated conversations cannot establish anyone's feelings or predict an outcome. The app has no private imports, profile extraction, real messaging or account storage. Basic email, handle and phone masking is incomplete. Keep sensitive data out of it. Reload discards the visible run. Explicitly saved JSON includes setup and transcripts. There is no app-level transcript logging or tracking.
+Use fictional details in all simulation fields. These simulated conversations cannot establish anyone's feelings or predict an outcome. There is no external messaging, account storage, transcript logging or tracking. Basic masking is incomplete. Keep sensitive data out of the setup. Reload discards the visible run. Explicitly saved JSON includes setup and generated transcripts.
+
+Only the separate calibration field accepts permissioned excerpts. It measures text locally in the browser. The application never submits that input or its line measurements. Approved style phrases become part of the setup and can appear in exports. The consent box records no proof of permission. Browser extensions, clipboard history and keyboard services are outside the app’s control.
 
 Keep this service on loopback. It has no user authentication or multi-tenant isolation. Hosting would require a separate service design, privacy review, authentication and resource controls. The tested deployment is a single Apple silicon Mac.
 
@@ -68,10 +78,12 @@ python3 -m venv .venv-qa
 .venv-qa/bin/ruff check .
 .venv-qa/bin/ruff format --check .
 node --check ui/app.js
+node --test tests/calibrate.test.mjs
 # With the local server running on 7385
 .venv/bin/python tests/smoke.py
 # With Chrome installed
 .venv-qa/bin/python tests/personas.py /tmp/parallel-profiles
+.venv-qa/bin/python tests/calibration.py /tmp/parallel-calibration
 .venv-qa/bin/python tests/browser.py /tmp/parallel-screens
 .venv-qa/bin/python tests/browser_forks.py
 # For a normal-speed H.264 capture, install FFmpeg and the Playwright recorder
