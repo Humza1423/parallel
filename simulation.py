@@ -2,6 +2,7 @@
 
 import json
 import re
+import secrets
 import time
 import unicodedata
 from pathlib import Path
@@ -35,6 +36,7 @@ def rhythm(profile, examples):
 class Dialogue(list):
     """Sampling metadata never enters rendered text or crosses a branch."""
 
+    sampling_seed = None
     burst_samples = ()
     adjustment = 1.0
 
@@ -218,6 +220,12 @@ def generate(model, tokenizer, requests, check):
     ]
     if any(len(i) > 8192 for i in inputs):
         raise ValueError("Context exceeds local limit")
+    # Evaluations intentionally reset MLX's process-wide sampler. Interactive
+    # batches must never inherit the last evaluation's fixed sequence.
+    if requests and (seed := getattr(requests[0], "sampling_seed", None)) is not None:
+        import mlx.core as mx
+
+        mx.random.seed(seed)
     batch = BatchGenerator(
         model,
         stop_tokens=[[t] for t in tokenizer.eos_token_ids],
@@ -422,6 +430,8 @@ class Runtime:
 
     def simulate(self, run, memory, source, adapters, publish, check):
         started = time.monotonic()
+        sampling_seed = secrets.randbits(31)
+        run["samplingSeed"] = sampling_seed
         quotations = SourceIndex(source)
         branches = run["branches"]
         metrics = run.setdefault(
@@ -525,6 +535,7 @@ class Runtime:
                         mode="profile" if i in copied else "retrieval",
                         trace=traces[i],
                     )
+                    req.sampling_seed = sampling_seed + 2 * turn + attempt
                     if i in copied:
                         traces[i].update(examples=[], mode="profile", retry="quotation")
                         req[0]["content"] += (

@@ -58,3 +58,34 @@ def test_one_lane_retries_without_retrieved_messages(monkeypatch):
     assert run["branches"][1]["evidence"]["1"]["examples"] == []
     assert run["metrics"]["rejectedCopies"] == 1
     assert "pigeon" not in str(run["branches"])
+
+
+def test_live_run_retains_its_own_seed_even_after_backtest(monkeypatch):
+    rows = next(examples())["messages"]
+    memory = Memory(rows, semantic=False)
+    seeds = iter((12001, 48201))
+    monkeypatch.setattr(sim.secrets, "randbits", lambda bits: next(seeds))
+    runtime = sim.Runtime()
+    monkeypatch.setattr(runtime, "weights", lambda *_: (None, None))
+    observed = []
+
+    def sample(model, tok, batch, check):
+        observed.append({p.sampling_seed for p in batch})
+        for i, _ in enumerate(batch):
+            yield i, "late lunch?" if len(observed) % 2 else "sure!", 5, 2
+
+    monkeypatch.setattr(sim, "generate", sample)
+    for seed in (12001, 48201):
+        run = dict(
+            branches=[dict(messages=[], status="queued") for _ in range(3)],
+            styles=sim.STYLES,
+            draft="",
+            topic="",
+            turns=2,
+        )
+        runtime.simulate(run, memory, rows, {}, lambda: None, lambda: None)
+        assert run["samplingSeed"] == seed
+    assert observed == [{12003}, {12005}, {48203}, {48205}]
+    assert (
+        sim.build_prompt(rows, None, "partner", [], mode="base").sampling_seed is None
+    )
