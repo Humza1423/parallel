@@ -79,6 +79,15 @@ class Train(Input):
     speaker: Literal["self", "partner"]
 
 
+class Evaluation(Input):
+    limit: int = Field(default=8, ge=1, le=64)
+    repeats: int = Field(default=2, ge=1, le=5)
+
+
+class Backtest(Train, Evaluation):
+    pass
+
+
 class Vote(Input):
     id: str
     choice: Literal["a", "b", "tie"]
@@ -268,6 +277,8 @@ def create(vault=None, port=7390, runtime=None):
 
     @app.get("/api/conversations/{cid}")
     def conversation(cid: str):
+        import training
+
         c = read("conversation", cid)
         mem = history.Memory(c["messages"])
         return dict(
@@ -275,6 +286,7 @@ def create(vault=None, port=7390, runtime=None):
             messages=c["messages"],
             profiles={s: mem.profile(s) for s in SPEAKERS},
             jobs=db.all("job", cid),
+            backtests=training.backtest_info(c["messages"]),
             trainingConsent=c["trainingConsent"],
             corrections=c["corrections"],
         )
@@ -305,7 +317,7 @@ def create(vault=None, port=7390, runtime=None):
                 c["blocked"] = sorted(set(c.get("blocked", [])) | excludes)
                 c["corrections"] = {}
             c["revision"] += 1
-            save(c, wipe=wipe, revoke=not c["trainingConsent"])
+            save(c, wipe=wipe, revoke=data.trainingConsent is False)
             return {"id": cid}
 
     @app.post("/api/imports/preview")
@@ -490,7 +502,13 @@ def create(vault=None, port=7390, runtime=None):
             jobs = [
                 j
                 for j in db.all("job", c["id"])
-                if j["active"] and latest and c["trainingConsent"]
+                if j.get("kind", "training") == "training"
+                and j.get("active")
+                and j["status"] == "completed"
+                and j.get("report", {}).get("promote") is True
+                and latest
+                and c["trainingConsent"]
+                and review_job(j["id"])["report"]["promote"]
             ]
             versions = {j["speaker"]: j["id"] for j in jobs}
             run = dict(
@@ -592,20 +610,44 @@ def create(vault=None, port=7390, runtime=None):
             headers={"X-Accel-Buffering": "no"},
         )
 
-    def train_job(job, evaluate=False):
+    def authorize_job(job):
+        c = read("conversation", job["conversationId"])
+        if job.get("kind") == "backtest":
+            require(
+                c.get("fictional") is True or bool(c.get("consentAt")),
+                "Permission from both participants is required.",
+                403,
+            )
+        else:
+            require(
+                c["trainingConsent"],
+                "Separate permission for training is required.",
+                403,
+            )
+        return c
+
+    def queue_job(job, evaluate=False):
         import training
 
-        c = read("conversation", job["conversationId"])
-        require(
-            c["trainingConsent"], "Separate permission for training is required.", 403
-        )
+        c = authorize_job(job)
         speaker = job["speaker"]
-        try:
-            training.split(c["messages"], speaker)
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from None
-        job.update(status="queued", progress={}, active=False)
+        backtest = job.get("kind") == "backtest"
+        if backtest:
+            available = training.backtest_info(c["messages"])[speaker]
+            require(
+                available["eligible"],
+                "This voice needs replies in at least three sessions separated by six hours.",
+                422,
+            )
+        else:
+            try:
+                training.split(c["messages"], speaker)
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from None
+        job.update(status="queued", progress={}, active=False, revision=c["revision"])
+        job.setdefault("created", now())
         job.pop("error", None)
+        job.pop("completed", None)
 
         def work(publish, check):
             runtime.clear()
@@ -614,16 +656,20 @@ def create(vault=None, port=7390, runtime=None):
                 job.update(status="running", progress=info)
                 publish()
 
-            if evaluate:
+            if backtest or evaluate:
                 import benchmark
 
-                adapter = (read("weights", job["id"]), job["meta"])
+                # A backtest deliberately bypasses every installed adapter, even
+                # one already active for this conversation and speaker.
+                adapter = (
+                    None if backtest else (read("weights", job["id"]), job["meta"])
+                )
                 review = benchmark.evaluate(
                     c["messages"],
                     speaker,
                     adapter,
-                    limit=50,
-                    repeats=5,
+                    limit=job["limit"],
+                    repeats=job["repeats"],
                     progress=progress,
                     check=check,
                 )
@@ -637,22 +683,29 @@ def create(vault=None, port=7390, runtime=None):
                             session=review.to_dict(),
                         ),
                     )
-                    job.update(status="completed", report=review.report())
+                    job.update(
+                        status="completed", completed=now(), report=review.report()
+                    )
                     publish()
             else:
                 blob, meta = training.train(c["messages"], speaker, progress, check)
                 with lock:
                     check()
                     db.put("weights", job, blob=blob)
-                    job.update(status="completed", meta=meta)
+                    job.update(status="completed", completed=now(), meta=meta)
                     publish()
 
         return schedule("job", job, work)
 
+    @app.post("/api/backtests")
+    def backtest(data: Backtest):
+        with lock:
+            return queue_job(dict(id=uid(), kind="backtest", **data.model_dump()))
+
     @app.post("/api/training/jobs")
     def train(data: Train):
         with lock:
-            return train_job(dict(id=uid(), **data.model_dump()))
+            return queue_job(dict(id=uid(), kind="training", **data.model_dump()))
 
     @app.get("/api/training/jobs/{id}")
     def get_job(id: str):
@@ -664,16 +717,19 @@ def create(vault=None, port=7390, runtime=None):
             return cancel("job", get_job(id))
 
     @app.post("/api/training/jobs/{id}/evaluate")
-    def evaluate(id: str):
+    def evaluate(id: str, data: Evaluation | None = None):
         with lock:
             job = get_job(id)
             require(
-                job["status"] not in ACTIVE
+                job.get("kind", "training") == "training"
+                and not job.get("active")
+                and job["status"] not in ACTIVE
                 and job.get("meta")
                 and not job.get("report"),
                 "Training required or evaluation already exists.",
             )
-            train_job(job, True)
+            job.update((data or Evaluation()).model_dump())
+            queue_job(job, True)
             return job
 
     def review_job(id, vote=None):
@@ -681,8 +737,21 @@ def create(vault=None, port=7390, runtime=None):
 
         with lock:
             job = get_job(id)
+            authorize_job(job)
             data = read("review", id)
+            require(
+                job["status"] == "completed"
+                and job.get("report")
+                and data["conversationId"] == job["conversationId"],
+                "Review unavailable.",
+                404,
+            )
             session = benchmark.restore(data["session"])
+            expected = None
+            if job.get("kind") != "backtest":
+                expected = job.get("meta", {}).get("sha256")
+                require(expected, "Adapter unavailable.", 409)
+            require(session.adapter_sha256 == expected, "Review is out of date.", 409)
             if vote:
                 pair = session.next_pair()
                 require(pair and pair["id"] == vote.id, "Review is out of date.")
@@ -705,6 +774,9 @@ def create(vault=None, port=7390, runtime=None):
     def activate(id: str):
         with lock:
             j = get_job(id)
+            require(
+                j.get("kind") != "backtest", "Backtests cannot activate adapters.", 403
+            )
             require(review_job(id)["report"]["promote"], "Evaluation has not passed.")
             for old in db.all("job", j["conversationId"]):
                 if old["speaker"] == j["speaker"] and old["active"]:
@@ -718,6 +790,7 @@ def create(vault=None, port=7390, runtime=None):
     def rollback(id: str):
         with lock:
             j = get_job(id)
+            require(j.get("kind") != "backtest", "Backtests have no adapter.", 403)
             j["active"] = False
             db.put("job", j)
             executor.submit(runtime.clear)

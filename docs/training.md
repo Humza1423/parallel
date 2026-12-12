@@ -1,8 +1,28 @@
-# Optional local adaptation and blind review
+# Local backtests, optional adaptation and blind review
 
 Rayan Ali + Hamzah Ali
 
 Use only a conversation both people authorize for this purpose. Training is optional. Keep an adapter inactive until review passes. A trained adapter may reproduce identifying details. Treat it, its metadata, private comparison pairs and answer keys as sensitive. These modules never write transcript files, checkpoints or weights. The application owns encrypted persistence. Memory cleanup cannot guarantee erasure from RAM, swap, crash reports or terminal history.
+
+## Backtest a voice before training
+
+Select either participant in a built-in story or a conversation imported with both people's permission. At least three sessions must contain a reply by the selected voice. A gap of six hours starts a new session. The smallest eligible history gives one session for memory, one reserved for validation and one for testing. A single result is illustrative. It gives little evidence about future conversations.
+
+A backtest loads fresh base weights and compares three prompts on the same situations. Base sees recent context. Profile adds a style summary. Retrieval also supplies matched examples. Profile and examples come only from the oldest split. Manual corrections and installed adapters stay out. The reference reply is withheld from prompts and generation and is used only for scoring. Backtests never train, activate or replace an adapter.
+
+The authenticated local API supports these operations.
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/conversations/{cid}` | `backtests.self` and `backtests.partner` give eligibility, sessions and reply counts. Eligible entries include split counts before context deduplication. The original conversation remains visible to its owner. |
+| `POST /api/backtests` | Send `{"conversationId":"maya","speaker":"self","limit":8,"repeats":2}`. Returns `{"id":"…"}`. Choose `self` or `partner`. Defaults are eight situations and two draws per mode, with ranges 1–64 and 1–5. |
+| `GET /api/training/jobs/{id}` | Poll for `queued`, `running`, `completed`, `cancelled` or `failed`. A completed job includes its aggregate report. |
+| `POST /api/training/jobs/{id}/cancel` | Stop queued or running work. A cancelled job publishes no comparison pairs. |
+| `GET /api/training/jobs/{id}/review` | Get the aggregate report and next blind pair, or `null` for the pair when voting is complete. |
+| `POST /api/training/jobs/{id}/review` | Submit `{"id":"<pair id>","choice":"tie"}` or choose `a` or `b`. Reusing a vote fails. |
+| `POST /api/training/jobs/{id}/evaluate` | Evaluate a separately trained, inactive candidate. Accepts the same optional `limit` and `repeats`, or an empty request. A finished review cannot be rerolled. |
+
+Completed reports and unfinished votes survive restart in the encrypted vault. Editing a style correction leaves completed reports intact. Excluding messages, replacing history, deleting a conversation or revoking training permission removes its stored evaluations. Restarting during generation marks the job failed.
 
 ## Training boundary
 
@@ -20,7 +40,9 @@ Use only a conversation both people authorize for this purpose. Training is opti
 
 Each mode reports mean word count, absolute word-count error, multiset token F1 against the actual response, question-mark agreement, repeated trigram fraction, empty/end rate and copying rate. Copying flags an exact normalized training message of four or more word tokens or any contiguous eight-word match inside a training message from either speaker. This lexical heuristic misses paraphrases, many short fragments and unsegmented scripts. It cannot certify privacy or identity.
 
-Each blind pair compares retrieval with the candidate in a randomized order. One common repeat slot is sampled per distinct situation. `next_pair()` exposes only the context, random ID and two answers. `judge(id, choice)` consumes one vote using `a`, `b` or `tie`. Identical answers count as ties. Only `report()` is aggregate. The private `to_dict()` payload contains answer keys and messages. Encrypt and authenticate it before storage and use `benchmark.restore(payload)` only on trusted decrypted data.
+After drawing replies, each mode also scores the observed next reply once per situation using teacher forcing. Lower bits per token means the model assigned higher probability to the observed reply. Negative `delta_bits` favors that mode over base. The score uses up to 128 tokens, including an end token when space permits. It measures raw model probabilities before sampling controls. When at least eight matched situations are available, a descriptive 95% interval uses 2,000 paired bootstrap draws by situation. Repeats never multiply the amount of evidence. Similar sessions can remain correlated.
+
+A backtest pairs retrieval with base. A trained evaluation pairs the adapter with retrieval. The two sides are randomized. One common repeat slot is sampled per distinct situation. `next_pair()` exposes only the context, random ID and two answers. `judge(id, choice)` consumes one vote using `a`, `b` or `tie`. Identical answers count as ties. The report hides win and loss counts until all votes are in. It contains aggregate scores, so consult the comparisons first to reduce bias. The private `to_dict()` payload contains answer keys and messages. Encrypt and authenticate it before storage and use `benchmark.restore(payload)` only on trusted decrypted data.
 
 `promote()` requires all votes, at least eight situations, a two-sided 95% Wilson lower bound above 50% for adapter wins with ties counted as non-wins, and no higher copying rate than retrieval. Repeats never multiply the vote count. Eight votes need at least seven wins. Correlated conversations, subjective judgments and sample selection limit interpretation. Passing makes activation eligible. It does not activate the adapter.
 
@@ -29,7 +51,7 @@ Each blind pair compares retrieval with the candidate in a randomized order. One
 After local model setup, run these commands from this checkout. The CLI reads a JSON list on stdin and emits aggregates only. It cannot promote an adapter or persist a session. Omit the opt-in flag for the three unadapted paths.
 
 ```sh
-.venv/bin/python -m unittest discover -s tests -p test_training.py -v
+.venv/bin/python -m pytest -q tests/test_backtests.py tests/test_training.py
 .venv/bin/python - <<'PY' | .venv/bin/python benchmark.py --speaker self --limit 2 --repeats 2 --train-with-consent
 import json
 rows = []
@@ -43,7 +65,7 @@ print(json.dumps(rows))
 PY
 ```
 
-On the Apple M5, 13 targeted tests passed. The real model smoke below was recorded during development. The shared prompt and sampling code changed during integration. The command above exercises the installed revision and should not be expected to reproduce these values exactly.
+The original adaptation run on Apple M5 passed 13 targeted tests. The real model smoke below was recorded during development. The shared prompt and sampling code changed during integration. The command above exercises the installed revision and should not be expected to reproduce these values exactly.
 
 A real API smoke using these generated daily exchanges trained on 70 sessions and 760 supervised tokens. Validation used 15 sessions and the test pool had 15. Validation loss fell from 3.8260 to 0.0000197 on an intentionally trivial repeated template. The full train-and-evaluate run lasted 140.96 seconds under shared load with 3.10 GB peak MLX allocations. The semantic plus lexical memory path was active. Two test situations with two draws and four modes produced 16 completions.
 

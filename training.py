@@ -45,6 +45,45 @@ class Split:
         return self.messages[max(case.start, case.stop - 8) : case.stop]
 
 
+def boundaries(count):
+    """Session boundaries shared by the availability preview and the actual split."""
+    a = min(count - 2, max(1, 70 * count // 100))
+    return a, min(count - 1, max(a + 1, 85 * count // 100))
+
+
+def backtest_info(messages):
+    """Count reply transitions without materializing any texts or fingerprints."""
+    counts = {"self": [], "partner": []}
+    previous = None
+    seen = set()
+    for msg in sorted(messages, key=lambda row: row["timestamp"]):
+        if previous is None or msg["timestamp"] - previous["timestamp"] >= GAP:
+            seen.clear()
+        elif msg["speaker"] != previous["speaker"]:
+            speaker = msg["speaker"]
+            if speaker not in seen:
+                counts[speaker].append(0)
+                seen.add(speaker)
+            counts[speaker][-1] += 1
+        previous = msg
+    result = {}
+    for speaker, sessions in counts.items():
+        n = len(sessions)
+        state = {"eligible": n >= 3, "sessions": n, "replies": sum(sessions)}
+        if n >= 3:
+            a, b = boundaries(n)
+            state.update(
+                train_sessions=a,
+                validation_sessions=b - a,
+                test_sessions=n - b,
+                train_count=sum(sessions[:a]),
+                validation_count=sum(sessions[a:b]),
+                holdout_count=sum(sessions[b:]),
+            )
+        result[speaker] = state
+    return result
+
+
 def split(messages, speaker, minimum=MIN_TURNS):
     """Use whole chronological sessions. Consecutive bubbles form a single reply."""
     if speaker not in ("self", "partner"):
@@ -97,8 +136,7 @@ def split(messages, speaker, minimum=MIN_TURNS):
         raise ValueError(f"Need at least {minimum} reply turns for this speaker")
     if len(groups) < 3:
         raise ValueError("Need at least three sessions containing replies")
-    a = min(len(groups) - 2, max(1, 70 * len(groups) // 100))
-    b = min(len(groups) - 1, max(a + 1, 85 * len(groups) // 100))
+    a, b = boundaries(len(groups))
 
     def flatten(part):
         return [case for group in part for case in group]

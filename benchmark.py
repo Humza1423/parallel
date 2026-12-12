@@ -111,8 +111,15 @@ class Session:
         judged = len(self._votes)
         wins = sum(v == self._key[k] for k, v in self._votes.items())
         bound = lower95(wins, judged)
-        if not total:
-            reason = "Evaluate an adapter to compare it with retrieval."
+        trained = self.adapter_sha256 is not None and "adapter" in self.modes
+        if not trained:
+            reason = (
+                "Finish the blind comparisons."
+                if judged < total
+                else "Backtest only. No adapter was trained."
+            )
+        elif not total:
+            reason = "No test situations available."
         elif judged < total:
             reason = "Finish the blind comparisons."
         elif total < MIN_VOTES:
@@ -128,10 +135,17 @@ class Session:
             "experiment": copy.deepcopy(self.experiment),
             "judged": judged,
             "total": total,
-            "required": MIN_VOTES,
+            "required": MIN_VOTES if trained else total,
+            "candidate": "adapter" if trained else "retrieval",
+            "baseline": "retrieval" if trained else "base",
             "repeats": self.repeats,
             # Do not reveal the identity of a winner while review is pending.
             "wins": wins if judged == total else None,
+            "losses": sum(
+                v != "tie" and v != self._key[k] for k, v in self._votes.items()
+            )
+            if judged == total
+            else None,
             "ties": sum(v == "tie" for v in self._votes.values()),
             "lower95": bound if judged == total else None,
             "promote": reason is None,
@@ -207,11 +221,14 @@ def summarize(data, cases, outputs, repeats, adapter_hash):
         modes[name] = metrics
     pairs = []
     key = {}
-    if "adapter" in outputs:
+    candidate, baseline = (
+        ("adapter", "retrieval") if "adapter" in outputs else ("retrieval", "base")
+    )
+    if candidate in outputs and baseline in outputs:
         for i, case in enumerate(cases):
             # Draw one shared repeat slot independently of the generated content.
             slot = secrets.randbelow(repeats)
-            a, b = outputs["adapter"][i][slot], outputs["retrieval"][i][slot]
+            a, b = outputs[candidate][i][slot], outputs[baseline][i][slot]
             pair_id = secrets.token_hex(12)
             side = secrets.choice(("a", "b"))
             if side == "b":
@@ -235,6 +252,7 @@ def evaluate(
     check=lambda: None,
 ):
     """Score repeated draws against unseen situations. No writes or trainer invocation."""
+    import scoring
     from history import Memory
     from simulation import build_prompt, generate
 
@@ -251,6 +269,7 @@ def evaluate(
     )
     cases = situations(data, limit)
     methods = ["base", "profile", "retrieval"]
+    scores = scoring.Accumulator()
     adapter_hash = None
     if adapter is not None:
         payload, meta = adapter
@@ -290,6 +309,8 @@ def evaluate(
                     samples.append(text)
                     done += 1
                     progress({"stage": method, "step": done, "total": total})
+                check()
+                scores.record(method, model, tokenizer, prompt, case.response)
                 results.append(samples)
             outcomes[method] = results
     finally:
@@ -299,6 +320,7 @@ def evaluate(
             sys.modules["mlx.core"].clear_cache()
     check()
     session = summarize(data, cases, outcomes, repeats, adapter_hash)
+    scores.attach(session.modes)
     session.experiment = {
         "seed": SEED if random_state else None,
         "speaker": speaker,
@@ -306,6 +328,9 @@ def evaluate(
         "train_count": len(data.train),
         "validation_count": len(data.validation),
         "holdout_count": len(data.test),
+        "train_sessions": len({c.start for c in data.train}),
+        "validation_sessions": len({c.start for c in data.validation}),
+        "test_sessions": len({c.start for c in data.test}),
     }
     check()
     return session

@@ -235,6 +235,7 @@ class BlindReview(unittest.TestCase):
 
         with (
             patch("history.Memory") as memory,
+            patch("scoring.Accumulator"),
             patch("training.load_base", return_value=(object(), object())),
             patch("training.apply") as apply,
             patch("simulation.build_prompt", side_effect=build),
