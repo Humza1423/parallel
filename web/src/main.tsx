@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  X,
   PanelLeft,
   Settings,
   Plus,
@@ -37,6 +38,10 @@ import { Importer } from "./importer";
 import { Profiles } from "./profiles";
 import { Compose, Arena } from "./studio";
 import "./style.css";
+import { Backtest } from "./backtest";
+import { type BacktestJob } from "./bench";
+import { Indicator } from "./indicator";
+import "./workbench.css";
 
 function App() {
   const [state, setState] = useState<Index>();
@@ -45,6 +50,15 @@ function App() {
   const [id, setId] = useState("");
   const [conversation, setConversation] = useState<Conversation>();
   const [run, setRun] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [selection, select] = useState("");
+  const updateJob = useCallback((next: BacktestJob) => {
+    setConversation((old) => {
+      if (!old || old.id !== next.conversationId) return old;
+      const jobs = [next, ...(old.jobs ?? []).filter((j) => j.id !== next.id)];
+      return { ...old, jobs };
+    });
+  }, []);
   const [panel, setPanel] = useState("");
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -59,6 +73,16 @@ function App() {
       setState(data);
       if (first.current) {
         first.current = false;
+        const [prefix, target, testId = ""] = location.hash.split("/");
+        if (
+          prefix === "#backtest" &&
+          data.conversations.some((c) => c.id === target)
+        ) {
+          setId(target);
+          setTesting(true);
+          select(testId);
+          return;
+        }
         const restored = data.runs.find(
           (r) => location.hash === "#run/" + r.id,
         );
@@ -83,9 +107,15 @@ function App() {
       history.replaceState(
         null,
         "",
-        location.pathname + location.search + (run ? "#run/" + run : ""),
+        location.pathname +
+          location.search +
+          (testing
+            ? "#backtest/" + id + (selection ? "/" + selection : "")
+            : run
+              ? "#run/" + run
+              : ""),
       );
-  }, [run, !!state]);
+  }, [run, !!state, testing, id, selection]);
   useEffect(() => {
     void index();
   }, [index]);
@@ -117,6 +147,8 @@ function App() {
   function choose(id: string, run = "", anchor = "") {
     setPanel("");
     setDrawer(false);
+    setTesting(false);
+    select("");
     setAnchor(anchor);
     setRun(run);
     setId(id);
@@ -168,13 +200,21 @@ function App() {
       {drawer && (
         <button
           className="backdrop"
-          aria-label="Close conversations"
+          aria-label="Dismiss sidebar"
           onClick={() => setDrawer(false)}
         />
       )}
       <aside>
         <header>
           <Brand />
+          {drawer && (
+            <IconButton
+              label="Close conversations"
+              onClick={() => setDrawer(false)}
+            >
+              <X />
+            </IconButton>
+          )}
           <IconButton
             label="Import a conversation"
             onClick={() => {
@@ -191,13 +231,13 @@ function App() {
             <button
               key={c.id}
               className="contact"
-              aria-current={id === c.id && !run}
+              aria-current={id === c.id && (!run || testing)}
               onClick={() => choose(c.id)}
             >
               <Portrait contact={c} />
               <div>
                 <strong>{c.name}</strong>
-                <small>{c.last}</small>
+                <small>{testing ? c.count + " messages" : c.last}</small>
               </div>
             </button>
           ))}
@@ -215,7 +255,7 @@ function App() {
           {state.runs.map((r) => (
             <button
               key={r.id}
-              aria-current={r.id === run}
+              aria-current={r.id === run && !testing}
               className="recent"
               onClick={() => choose(r.conversationId, r.id)}
             >
@@ -263,12 +303,16 @@ function App() {
           </IconButton>
           {chat && (
             <>
-              <button className="identity" onClick={() => setPanel("profile")}>
+              <button
+                className="identity"
+                disabled={testing}
+                onClick={() => setPanel("profile")}
+              >
                 <Portrait contact={chat} size={42} />
                 <div>
                   <strong>{chat.name}</strong>
                   <small>
-                    {run
+                    {run && !testing
                       ? "Simulation"
                       : chat.fictional
                         ? "Fictional"
@@ -277,16 +321,38 @@ function App() {
                   </small>
                 </div>
               </button>
-              <button
-                className="profiles-link"
-                aria-label="Profiles"
-                onClick={() => setPanel("profile")}
-              >
-                <Users />
-                <span>Profiles</span>
-              </button>
-              {run && (
+              <div className="view-switch" role="group" aria-label="Workspace">
                 <button
+                  type="button"
+                  aria-pressed={!testing}
+                  onClick={() => setTesting(false)}
+                >
+                  {run ? "Run" : "Chat"}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={testing}
+                  onClick={() => setTesting(true)}
+                >
+                  Backtest
+                </button>
+                <Indicator selected={testing ? "test" : "chat"} />
+              </div>
+              {!testing ? (
+                <button
+                  className="profiles-link"
+                  aria-label="Profiles"
+                  onClick={() => setPanel("profile")}
+                >
+                  <Users />
+                  <span>Profiles</span>
+                </button>
+              ) : (
+                <span className="profile-spacer" aria-hidden />
+              )}
+              {run && !testing && (
+                <button
+                  aria-label="New run"
                   className="new"
                   onClick={() => choose(id, "", current.data?.anchorId)}
                 >
@@ -301,6 +367,15 @@ function App() {
           error={error || current.notice || ""}
           onClear={error ? () => setError("") : undefined}
         />
+        {testing && chat && (
+          <Backtest
+            key={chat.id + "-" + selection}
+            chat={chat}
+            change={updateJob}
+            selection={selection}
+            select={select}
+          />
+        )}
         {!id ? (
           <button className="loading" onClick={() => setPanel("import")}>
             Import a conversation
@@ -309,7 +384,7 @@ function App() {
         ) : !chat ? (
           <Loading />
         ) : run ? (
-          current.data ? (
+          testing ? null : current.data ? (
             <Arena
               key={run}
               run={current.data}
@@ -324,6 +399,7 @@ function App() {
           )
         ) : (
           <Compose
+            hidden={testing}
             key={id}
             initialAnchor={anchor || undefined}
             contact={chat}

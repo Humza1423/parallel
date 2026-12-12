@@ -1,3 +1,5 @@
+import { Indicator } from "./indicator";
+import { Motif } from "./motif";
 import { Voice, Sources, unpack } from "./voice";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -36,6 +38,7 @@ import { Anchor, Bubbles, History } from "./history";
 type Play = (path: string, input: unknown) => Promise<void>;
 
 export function Compose({
+  hidden,
   contact,
   styles,
   saveStyles,
@@ -49,6 +52,7 @@ export function Compose({
   play: Play;
   working: boolean;
   initialAnchor?: string;
+  hidden?: boolean;
 }) {
   const [anchorId, setAnchorId] = useState(
     initialAnchor ?? contact.messages.at(-1)?.id,
@@ -81,11 +85,23 @@ export function Compose({
       setError(asError(e));
     }
   };
+  if (hidden) return null;
   return (
-    <>
+    <div className="compose-workbench">
       <History contact={contact} anchor={anchor} onSelect={setAnchorId} />
       <div className="writing">
         <div className="controls">
+          <h1 className="compose-title">
+            {topic === null ? (
+              <>
+                Reply to <em>{contact.name}.</em>
+              </>
+            ) : (
+              <>
+                New <em>topic.</em>
+              </>
+            )}
+          </h1>
           <div className="control-top">
             <div className="modes">
               <button
@@ -108,6 +124,7 @@ export function Compose({
                 <Plus />
                 New topic
               </button>
+              <Indicator selected={topic === null ? "reply" : "new"} />
             </div>
             <button className="settings-link" onClick={() => setEditing(3)}>
               <SlidersHorizontal />
@@ -141,7 +158,7 @@ export function Compose({
               value={draft}
               maxLength={1500}
               rows={1}
-              placeholder="Write an exact first reply, or leave it open…"
+              placeholder="Optional first reply…"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !working)
@@ -153,7 +170,7 @@ export function Compose({
               onClick={submit}
               disabled={!anchor || working}
             >
-              {working ? <Busy /> : <ArrowUpRight />}Run three ways
+              Run three ways{working ? <Busy /> : <ArrowUpRight />}
             </button>
           </div>
           <div className="style-row">
@@ -165,8 +182,19 @@ export function Compose({
                   i === 0 && exact ? "Use my draft, then my profile" : style
                 }
               >
-                <span className={"index n" + i}>{i + 1}</span>
-                <span>{i === 0 && exact ? "Me" : caption(style, i)}</span>
+                <Motif i={i} />
+                <span className="voice-description">
+                  <span>{i === 0 && exact ? "Me" : caption(style, i)}</span>
+                  <small>
+                    {i === 0 && exact
+                      ? "Start with your draft"
+                      : unpack(style)
+                          .description.split(/\s+[—–-]\s+/)
+                          .slice(1)
+                          .join(" ")
+                          .split(".")[0]}
+                  </small>
+                </span>
                 <Edit3 />
               </button>
             ))}
@@ -194,7 +222,7 @@ export function Compose({
           close={() => setEditing(null)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -359,7 +387,7 @@ function Lane({
     >
       <div className="lane-head">
         <button onClick={openStyle} className="lane-name">
-          <span className={"index n" + index}>{index + 1}</span>
+          <Motif i={index} />
           <h2>{heading(index, run)}</h2>
         </button>
         {canFork && (
@@ -507,6 +535,7 @@ export function Arena({
             {heading(i, run)}
           </button>
         ))}
+        <Indicator selected={index} />
       </div>
       <div className="lanes">
         {run.branches.map((b, i) => (

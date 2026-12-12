@@ -16,7 +16,12 @@ export type Contact = {
   count: number;
 };
 export type Status =
-  "queued" | "running" | "completed" | "cancelled" | "failed";
+  | "queued"
+  | "running"
+  | "completed"
+  | "cancelled"
+  | "failed"
+  | "interrupted";
 export type Index = {
   conversations: Contact[];
   styles: string[];
@@ -36,6 +41,7 @@ export type Profile = {
   observations: { text: string; ids: string[] }[];
 };
 export type Job = {
+  kind?: string;
   id: string;
   report?: { promote: boolean; reason: string };
   status: Status;
@@ -65,6 +71,17 @@ export type Conversation = Contact & {
   profiles: Record<Speaker, Profile>;
   trainingConsent: boolean;
   jobs?: Job[];
+  backtests?: Record<
+    Speaker,
+    {
+      eligible: boolean;
+      sessions: number;
+      replies: number;
+      train_sessions?: number;
+      validation_sessions?: number;
+      test_sessions?: number;
+    }
+  >;
   corrections?: Record<Speaker, string>;
 };
 export type Thread = {

@@ -55,7 +55,9 @@ export function Profiles({ chat, close, refresh, deleted }: ProfileProps) {
   const [source, setSource] = useState<Line>();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(40);
-  const training = chat.jobs?.filter((j) => j.speaker === speaker) ?? [];
+  const training =
+    chat.jobs?.filter((j) => j.kind !== "backtest" && j.speaker === speaker) ??
+    [];
   const profile = chat.profiles[speaker];
   const dirty =
     consent !== chat.trainingConsent ||

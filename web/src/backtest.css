@@ -1,0 +1,593 @@
+.bench {
+  flex: 1;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(28px, 5vw, 78px) clamp(20px, 5.7vw, 95px);
+}
+.bench-inner {
+  margin: auto;
+  width: 100%;
+  max-width: 1090px;
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(215px, 1fr);
+  gap: clamp(28px, 5vw, 86px);
+  animation: arrive 0.22s ease;
+}
+.bench-inner.inspecting {
+  display: block;
+  max-width: 760px;
+  margin-top: 0;
+}
+.bench p {
+  color: var(--soft);
+  font-size: 16px;
+  max-width: 48ch;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.bench h1 {
+  margin: 28px 0 18px;
+  font-size: clamp(42px, 4.4vw, 68px);
+}
+.bench h2 {
+  font-size: 28px;
+}
+.bench-actions,
+.eyebrow,
+.test-list h2,
+.test-list button,
+.test-list button > span:last-child,
+.bench-options label,
+.bench-options summary,
+.metric-head,
+.loss-values,
+.scoreline,
+.vote-band,
+.session-plot,
+.session-plot > div,
+.timeline figcaption,
+.timeline figcaption span,
+.waiting,
+.metric-grid > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bench-actions,
+.test-list button,
+.bench-options label,
+.metric-head,
+.scoreline,
+.timeline figcaption {
+  justify-content: space-between;
+}
+.bench-actions {
+  color: var(--soft);
+}
+.bench-actions small {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.eyebrow {
+  color: var(--soft);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 580;
+}
+.speaker-switch {
+  border-bottom: 1px solid var(--line);
+  max-width: 60%;
+  flex: none;
+}
+.speaker-switch button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.speaker-switch button:last-of-type {
+  flex: none;
+}
+.test-setup {
+  min-width: 0;
+}
+.test-list {
+  min-width: 0;
+  padding-top: 4px;
+}
+.test-list h2 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+  padding: 0 0 15px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.test-list h2 svg {
+  color: var(--soft);
+  width: 17px;
+  stroke-width: 1.5;
+}
+.test-list button {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  text-align: left;
+}
+.test-list button > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.test-list button > span:last-child {
+  font-size: 13px;
+  gap: 3px;
+  color: var(--soft);
+}
+.test-list p {
+  font-size: 14px;
+  margin: 17px 0;
+}
+.timeline {
+  margin: 32px 0 0;
+}
+.session-plot {
+  height: 118px;
+  align-items: stretch;
+  gap: 5px;
+}
+.session-plot > div {
+  gap: 3px;
+  align-items: stretch;
+  min-width: 0;
+}
+.session-plot span {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+.session-plot i {
+  width: 100%;
+  background: currentColor;
+  display: block;
+  border-radius: 3px 3px 0 0;
+  min-height: 4px;
+  transition: height 0.32s ease;
+}
+.session-plot b {
+  position: absolute;
+  font-size: 11px;
+  bottom: 5px;
+  left: 8px;
+  font-weight: 500;
+  color: var(--bg);
+  mix-blend-mode: normal;
+}
+.session-plot span:hover i {
+  opacity: 0.77;
+}
+.timeline .training {
+  color: var(--ink-c);
+  flex-direction: row;
+}
+.timeline .validation,
+.timeline .missing {
+  color: var(--soft);
+}
+.timeline .test {
+  color: var(--ink-b);
+}
+.timeline figcaption {
+  margin: 13px 0;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.timeline figcaption span {
+  gap: 6px;
+  flex: none;
+}
+.timeline figcaption i {
+  display: block;
+  background: currentColor;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.timeline figcaption b {
+  font-weight: 620;
+}
+.case-estimate,
+.no-history {
+  margin: 25px 0 12px;
+}
+.bench-options {
+  margin-top: 15px;
+}
+.bench-options summary {
+  cursor: pointer;
+  width: max-content;
+  font-size: 14px;
+}
+.bench-options summary svg {
+  width: 15px;
+}
+.bench-options[open] summary svg {
+  rotate: 180deg;
+}
+.bench-options label {
+  margin-block: 12px;
+}
+.bench-options input[type="number"] {
+  width: 86px;
+  padding: 7px 11px;
+}
+.start-test {
+  width: 100%;
+  min-height: 49px;
+  margin-top: 27px;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  padding-inline: 22px;
+}
+.test-progress,
+.blind-test,
+.results {
+  margin: 48px auto 0;
+  width: 100%;
+}
+.test-progress p {
+  margin-bottom: 26px;
+}
+.progress-stripe {
+  height: 7px;
+  background: var(--mist);
+  border-radius: 6px;
+  margin: 34px 0 15px;
+  overflow: hidden;
+}
+.progress-stripe i {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+  transition: width 0.3s;
+}
+.waiting {
+  justify-content: center;
+  padding: 24px;
+}
+.blind-test h1 {
+  font-size: clamp(40px, 3.7vw, 62px);
+  margin: 20px 0;
+}
+.lead-in {
+  max-height: min(29dvh, 295px);
+  padding: 12px 24px;
+  border-block: 1px solid var(--line);
+}
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 18px 0;
+}
+.answers button {
+  align-items: flex-start;
+  gap: 18px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 25px 20px;
+  transition:
+    color 0.18s,
+    background 0.18s;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  font-weight: 450;
+}
+.answers button span:first-child {
+  font:
+    500 28px News,
+    serif;
+  color: var(--accent);
+}
+.answers button span:last-child {
+  white-space: pre-wrap;
+}
+.answers button + button {
+  border-left: 1px solid var(--line);
+}
+.answers button:hover {
+  background: var(--wash);
+}
+.tie {
+  border-radius: 40px;
+  padding: 9px 32px;
+  display: flex;
+  margin: 0 auto 14px;
+  border: 1px solid var(--line);
+}
+.test-error {
+  grid-column: 1/-1;
+  margin-top: 20px;
+}
+.scoreline {
+  margin: 21px 0 13px;
+  font-size: 16px;
+}
+.scoreline span {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.scoreline span:first-child strong {
+  color: var(--ink-c);
+}
+.scoreline strong,
+.loss-values strong {
+  font:
+    480 clamp(40px, 4vw, 62px) / 1 News,
+    Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.vote-band {
+  height: 13px;
+  gap: 3px;
+  margin-bottom: 14px;
+}
+.vote-band i {
+  height: 100%;
+  flex: 1;
+  border-radius: 2px;
+}
+.win {
+  background: var(--ink-c);
+}
+.draw {
+  background: var(--line);
+}
+.loss {
+  color: var(--fg);
+}
+.vote-band .loss {
+  background: var(--soft);
+}
+.metric-head {
+  margin-top: 36px;
+  margin-bottom: 7px;
+}
+.loss-values {
+  margin: 20px 0 5px;
+  gap: 28px;
+}
+.loss-values strong {
+  font-size: 38px;
+  display: block;
+  margin-top: 7px;
+}
+.loss-values div:last-child strong {
+  color: var(--ink-c);
+}
+.loss-values svg {
+  width: 22px;
+  color: var(--soft);
+  rotate: 45deg;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) 2fr 73px 73px;
+  gap: 16px;
+  align-items: center;
+  text-align: right;
+}
+.metric-grid > span:first-child {
+  text-align: left;
+}
+.metric-grid > span:first-child svg {
+  width: 14px;
+}
+.metric-grid strong,
+.legend > span:last-child {
+  color: var(--ink-c);
+}
+.metric-line {
+  border-top: 1px solid var(--line);
+}
+.metric-line summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 14px;
+}
+.legend {
+  margin: 25px 0 9px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.metric-line small {
+  padding-bottom: 14px;
+}
+.metric-line + small {
+  margin-top: 12px;
+}
+.dot-track {
+  height: 2px;
+  background: var(--line);
+  position: relative;
+}
+.dot-track i,
+.dot-track b {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  background: var(--ink-c);
+  height: 2px;
+  transition:
+    left 0.35s ease,
+    width 0.35s ease;
+}
+.dot-track b {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.dot-track b:first-of-type {
+  width: 15px;
+  height: 15px;
+  background: var(--bg);
+  border: 2px solid var(--soft);
+}
+@media (max-width: 1050px) {
+  .bench {
+    padding: 30px 26px;
+  }
+  .bench-inner {
+    gap: 30px;
+  }
+}
+@media (max-width: 820px) {
+  .bench-inner {
+    display: block;
+    max-width: 600px;
+    margin-top: 0;
+  }
+  .test-list {
+    margin-top: 38px;
+  }
+}
+@media (max-width: 570px) {
+  .bench {
+    padding: 21px 18px 35px;
+  }
+  .bench h1 {
+    font-size: 39px;
+    line-height: 1.03;
+  }
+  .bench p {
+    font-size: 15px;
+  }
+  .bench h2 {
+    font-size: 23px;
+  }
+  .bench .speaker-switch {
+    gap: 14px;
+  }
+  .speaker-switch button {
+    font-size: 13px;
+  }
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .timeline {
+    margin-top: 25px;
+  }
+  .session-plot b {
+    display: none;
+  }
+  .timeline figcaption {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .answers {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 8px 0;
+  }
+  .answers button {
+    padding: 17px 5px;
+    font-size: 16px;
+  }
+  .answers button + button {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .test-progress,
+  .blind-test,
+  .results {
+    margin-top: 30px;
+  }
+  .lead-in {
+    padding: 12px 4px;
+  }
+  .scoreline {
+    font-size: 13px;
+    margin: 15px 0 0;
+  }
+  .scoreline span {
+    display: block;
+  }
+  .scoreline strong {
+    display: block;
+  }
+  .vote-band {
+    margin: 12px 0;
+  }
+  .metric-grid {
+    grid-template-columns: 111px minmax(24px, 1fr) 46px 51px;
+    gap: 10px;
+  }
+  .metric-line summary {
+    font-size: 12px;
+  }
+  .metric-grid > span:first-child {
+    gap: 2px;
+  }
+  .loss-values {
+    gap: 12px;
+  }
+  .loss-values strong {
+    font-size: 34px;
+  }
+  .loss-values small {
+    font-size: 11px;
+  }
+}
+
+.session-title {
+  margin-bottom: 8px;
+}
+.session-title small {
+  font-size: 12px;
+}
+.scoring-detail {
+  margin-top: 10px;
+}
+.scoring-detail summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 520;
+}
+.scoring-detail summary svg {
+  height: 14px;
+  width: 14px;
+}
+.scoring-detail[open] summary svg {
+  rotate: 180deg;
+}
+.scoring-detail small {
+  margin-top: 6px;
+}
+.bench-inner.first-test {
+  display: block;
+  max-width: 660px;
+}
+@media (min-width: 1051px) {
+  .bench:has(.inspecting) {
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+  .results {
+    margin-top: 30px;
+  }
+  .metric-head {
+    margin-top: 20px;
+  }
+  .metric-line summary {
+    padding: 10px 0;
+  }
+}
